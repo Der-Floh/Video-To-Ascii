@@ -5,23 +5,23 @@ PackageIdentifier: der_floh.videotoascii
 PackageVersion: {{VERSION}}
 InstallerLocale: en-US
 InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: VideoToAscii.exe
+  PortableCommandAlias: videotoascii
 Commands:
 - videotoascii
-ReleaseDate: 2025-07-02
 ArchiveBinariesDependOnPath: true
 Dependencies:
   PackageDependencies:
-  - PackageIdentifier: Microsoft.DotNet.Runtime.8
-    MinimumVersion: 8.0.0
   - PackageIdentifier: Gyan.FFmpeg
     MinimumVersion: 5.0
 Installers:
-- Architecture: neutral
-  NestedInstallerType: portable
-  NestedInstallerFiles:
-  - RelativeFilePath: VideoToAscii.exe
-    PortableCommandAlias: videotoascii
-  InstallerUrl: https://github.com/Der-Floh/Video-To-Ascii/releases/download/v{{VERSION}}/VideoToAscii-v{{VERSION}}.zip
-  InstallerSha256: {{SHA256}}
+- Architecture: x64
+  InstallerUrl: https://github.com/Der-Floh/Video-To-Ascii/releases/download/v{{VERSION}}/VideoToAscii-v{{VERSION}}-win-x64.zip
+  InstallerSha256: {{SHA256_X64}}
+- Architecture: arm64
+  InstallerUrl: https://github.com/Der-Floh/Video-To-Ascii/releases/download/v{{VERSION}}/VideoToAscii-v{{VERSION}}-win-arm64.zip
+  InstallerSha256: {{SHA256_ARM64}}
 ManifestType: installer
 ManifestVersion: 1.10.0

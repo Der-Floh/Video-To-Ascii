@@ -21,61 +21,74 @@
         <tags>ascii ascii-art console-app converter dotnet media-player terminal video video-processing</tags>
         <summary>Convert and play videos as animated ASCII art in the console.</summary>
         <description><![CDATA[
-A modern **.NET 9 console application** that converts videos to animated ASCII art, optionally with synchronised audio.
+Plays videos as ASCII art in your terminal, with synchronized sound.
 
 ## Key Features
-* Real-time rendering of video files directly in the console  
-* Three rendering strategies: `filled-ascii`, `ascii-color`, `just-ascii`
-* Optional audio playback for a complete viewing experience
-* Supports common video formats
-* Write results to `.txt`, `.json`, `.bat`, `.ps1`, or `.sh` files
+* Sound and picture stay in sync, even on a slow terminal
+* Four rendering strategies: `half-block`, `filled-ascii`, `ascii-color`, `just-ascii`
+* Any number of colors, always picked to match the scene
+* Pause, seek and change the volume with the keyboard
+* Hardware decoding where available
+* Plays every format your FFmpeg installation supports
+* Exports to `.txt`, `.json`, `.bat`, `.ps1`, `.sh` or `.cast` files
 
 ## Requirements
-* .NET 9 Runtime (installed by this package)  
-* [FFmpeg](https://ffmpeg.org/) in `%PATH%` for audio support (installed by this package)
-* Console/terminal capable of displaying Unicode
+* [FFmpeg](https://ffmpeg.org/) in `%PATH%` (installed by this package)
+* A 64-bit version of Windows 10 or later
+* A terminal with 24-bit color and Unicode support
 
 ## Usage
 
 ### Options
 
 ```
+videotoascii [video] [options]
+
 Options:
-  -f, --file [path]        Path to the video file (required)
-  -s, --strategy [name]    Conversion strategy (default: filled-ascii)
-                           Available: filled-ascii, ascii-color, just-ascii
-  -a, --audio [bool]       Enable/disable audio (default: false)
-  -o, --output [path]      Output file path (default: none)
-  --help                   Display help information
+  -s, --strategy [name]            Rendering strategy (default: half-block)
+                                   Available: half-block, filled-ascii, ascii-color, just-ascii
+  --colors [number]                Largest number of colors, for example 256 or 16
+                                   (default: 0, as many as the terminal can show)
+  -o, --output [path]              Export to a file instead of playing
+  --no-audio                       Play without sound
+  --volume [percent]               Volume from 0 to 100 (default: 100)
+  --start [time]                   Start position, for example 90 or 1:30
+  --loop                           Repeat until stopped
+  --fps [number]                   Limit the frame rate (default: source rate, at most 60)
+  --size [columns x rows]          Picture size, for example 120x30 (default: terminal size)
+  --buffer [seconds]               How much to prepare ahead (default: 1)
+  --hwaccel [auto|none]            Decode on the graphics card if possible (default: auto)
+  --stats                          Show A/V offset, dropped frames and buffer level
+  -f, --file [path]                The video, if you prefer to name it
+  --help                           Display help information
 ```
 
-#### Supported Output types
-These are the current supported output file types:
-- `.txt`
-- `.json`
-- `.bat`
-- `.ps1`
-- `.sh`
+### Keys
+
+* Space: pause or continue
+* Left / Right: go back or forward 5 seconds
+* Up / Down: change the volume
+* M: mute or unmute
+* Q / Esc: quit
 
 ### Examples
 
 ```bash
-# Basic playback with default settings
-videotoascii -f video.mp4
+# Play a video
+videotoascii video.mp4
 
-# Just-ascii conversion with audio
-videotoascii -f video.mp4 -s just-ascii -a
+# Play as classic ASCII art without sound
+videotoascii video.mp4 -s just-ascii --no-audio
 
-# Output to file
-videotoascii -f video.mp4 -o output.ps1
+# Export to a file
+videotoascii video.mp4 -o output.ps1
 ```
 ]]></description>
         <releaseNotes><![CDATA[
 {{RELEASENOTES}}
 ]]></releaseNotes>
         <dependencies>
-            <dependency id="dotnet-8.0-runtime" version="[8.0.0,9.0.0)" />
-            <dependency id="ffmpeg" version="3.3.1" />
+            <dependency id="ffmpeg" version="5.0.0" />
         </dependencies>
     </metadata>
     <files>

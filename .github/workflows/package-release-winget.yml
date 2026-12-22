@@ -40,16 +40,14 @@ jobs:
           echo "tag=$tag"  >> $Env:GITHUB_OUTPUT
           echo "ver=$ver"  >> $Env:GITHUB_OUTPUT
 
-      - name: Download portable ZIP from release
-        run: |
-          $url = "https://github.com/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/VideoToAscii-v${{ steps.ver.outputs.ver }}.zip"
-          Invoke-WebRequest $url -OutFile app.zip
-
-      - name: Compute SHA-256
+      - name: Compute SHA-256 of the release ZIPs
         id: sha
         run: |
-          $sha = (Get-FileHash app.zip -Algorithm SHA256).Hash
-          echo "sha=$sha" >> $Env:GITHUB_OUTPUT
+          foreach ($arch in 'x64', 'arm64') {
+            $zip = "VideoToAscii-v${{ steps.ver.outputs.ver }}-win-$arch.zip"
+            Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/$zip" -OutFile $zip
+            echo "$arch=$((Get-FileHash $zip -Algorithm SHA256).Hash)" >> $Env:GITHUB_OUTPUT
+          }
 
       # 3. Prepare manifest ---------------------------------------------
       - name: Clone fork of winget-pkgs
@@ -69,7 +67,8 @@ jobs:
           Get-ChildItem -Path 'Package/winget' -Recurse -File | ForEach-Object {
             (Get-Content $_.FullName) `
               -replace '{{VERSION}}', '${{ steps.ver.outputs.ver }}' `
-              -replace '{{SHA256}}', '${{ steps.sha.outputs.sha }}' `
+              -replace '{{SHA256_X64}}', '${{ steps.sha.outputs.x64 }}' `
+              -replace '{{SHA256_ARM64}}', '${{ steps.sha.outputs.arm64 }}' `
             | Set-Content (Join-Path $dest $_.Name)
           }
       

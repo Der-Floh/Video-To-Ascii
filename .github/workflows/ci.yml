@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            runtime: win-x64
+          - os: windows-11-arm
+            runtime: win-arm64
+          - os: ubuntu-22.04
+            runtime: linux-x64
+          - os: ubuntu-22.04-arm
+            runtime: linux-arm64
+    runs-on: ${{ matrix.os }}
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Install FFmpeg
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            choco install ffmpeg -y --no-progress
+          else
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+
+      - name: Test
+        run: dotnet test --solution VideoToAscii.slnx
+
+      - name: Publish
+        run: dotnet publish VideoToAscii/VideoToAscii.csproj -c Release -r ${{ matrix.runtime }} -o publish
+
+      - name: Check the executable
+        run: |
+          cd publish
+          ls -l
+          ffmpeg -v error -f lavfi -i testsrc2=s=320x180:r=30:d=2 -f lavfi -i sine=d=2 -shortest clip.mp4
+          ./VideoToAscii --version
+          for extension in txt json bat ps1 sh cast; do
+            ./VideoToAscii clip.mp4 -o "clip.$extension" --size 80x25
+          done
+          test "$(wc -c < "$(ls VideoToAscii.exe VideoToAscii 2>/dev/null | head -1)")" -lt 5242880
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VideoToAscii-${{ matrix.runtime }}
+          path: |
+            publish/VideoToAscii*
+            !publish/*.dbg
+            !publish/*.pdb

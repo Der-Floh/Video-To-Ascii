@@ -36,21 +36,9 @@ jobs:
           echo "tag=$tag"  >> $Env:GITHUB_OUTPUT
           echo "ver=$ver"  >> $Env:GITHUB_OUTPUT
 
-      - name: Extract Release notes
-        id: notes
-        run: |
-          $raw = @'
-          ${{ github.event.release.body }}
-          '@
-
-          $d = [guid]::NewGuid()
-          "releasenotes<<$d" | Out-File $env:GITHUB_OUTPUT -Append
-          $raw            | Out-File $env:GITHUB_OUTPUT -Append
-          "$d"            | Out-File $env:GITHUB_OUTPUT -Append
-
       - name: Download portable ZIP from release
         run: |
-          $url = "https://github.com/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/VideoToAscii-v${{ steps.ver.outputs.ver }}.zip"
+          $url = "https://github.com/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/VideoToAscii-v${{ steps.ver.outputs.ver }}-win-x64.zip"
           Invoke-WebRequest $url -OutFile app.zip
 
       - name: Compute SHA-256
@@ -61,15 +49,17 @@ jobs:
 
       # 3. Prepare manifest ---------------------------------------------
       - name: Rewrite placeholders in Chocolatey template
+        env:
+          RELEASE_NOTES: ${{ github.event.release.body }}
         run: |
           Get-ChildItem -Path 'Package/chocolatey' -Recurse -File | ForEach-Object {
-            (Get-Content $_.FullName) `
-              -replace '{{VERSION}}', '${{ steps.ver.outputs.ver }}' `
-              -replace '{{SHA256}}', '${{ steps.sha.outputs.sha }}' `
-              -replace '{{RELEASENOTES}}', '${{ steps.notes.outputs.releasenotes }}' `
+            (Get-Content $_.FullName -Raw).
+              Replace('{{VERSION}}', '${{ steps.ver.outputs.ver }}').
+              Replace('{{SHA256_X64}}', '${{ steps.sha.outputs.sha }}').
+              Replace('{{RELEASENOTES}}', "$Env:RELEASE_NOTES") `
             | Set-Content $_.FullName
           }
-      
+
       # 4. Pack .nupkg --------------------------------------------------
       - name: choco pack
         run: |
