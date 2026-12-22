@@ -69,9 +69,6 @@ internal sealed class AlsaAudioOutput : IAudioOutput
 
             PlayRemainder();
         }
-        catch (VideoToAsciiException)
-        {
-        }
         finally
         {
             _hasEnded = true;

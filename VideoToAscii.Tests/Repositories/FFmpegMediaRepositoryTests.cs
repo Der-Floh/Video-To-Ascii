@@ -61,6 +61,19 @@ public sealed class FFmpegMediaRepositoryTests(FlashAndBeepClips clips) : IClass
     }
 
     [Fact]
+    public async Task Delivers_nothing_after_the_end()
+    {
+        var media = await _repository.GetInfoAsync(clips.Aligned, CancellationToken);
+        var afterTheEnd = TimeSpan.FromSeconds(20);
+
+        using var frames = _repository.OpenRgbFrames(media, new VideoRequest(FrameSize, FrameRate, afterTheEnd, UseHardwareDecoding: true));
+        using var samples = _repository.OpenPcmSamples(media, media.AudioStreams[0], afterTheEnd);
+
+        Assert.Equal(0, frames.Read(new byte[16]));
+        Assert.Equal(0, samples.Read(new byte[16]));
+    }
+
+    [Fact]
     public async Task Reads_information_about_a_file()
     {
         var media = await _repository.GetInfoAsync(clips.Aligned, CancellationToken);

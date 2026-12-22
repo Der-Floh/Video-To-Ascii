@@ -14,7 +14,6 @@ internal sealed class FFmpegStream : IMediaStream
     private readonly SafeFileHandle _output;
     private readonly Task<string> _errorLog;
     private readonly Lock _processGate = new();
-    private bool _hasProducedOutput;
     private volatile bool _isDisposed;
 
     private FFmpegStream(SafeProcessHandle process, SafeFileHandle output, Task<string> errorLog)
@@ -56,10 +55,9 @@ internal sealed class FFmpegStream : IMediaStream
         try
         {
             var count = RandomAccess.Read(_output, buffer, fileOffset: 0);
-            if (count == 0 && !_hasProducedOutput)
+            if (count == 0)
                 ThrowIfFailed();
 
-            _hasProducedOutput |= count > 0;
             return count;
         }
         catch (ObjectDisposedException) when (_isDisposed)
@@ -94,7 +92,7 @@ internal sealed class FFmpegStream : IMediaStream
                 return;
         }
 
-        throw new VideoToAsciiException($"ffmpeg could not decode the file.{Environment.NewLine}{_errorLog.Result}");
+        throw new VideoToAsciiException($"ffmpeg could not decode the whole file. {_errorLog.Result}".TrimEnd());
     }
 
     private static string ReadLastLines(SafeFileHandle errors)

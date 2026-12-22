@@ -8,6 +8,8 @@ internal sealed class AudioClockFactory(
     IMediaRepository repository, IAudioOutputFactory outputs, TimeProvider time, VolumeControl volume, MediaInfo media, AudioStreamInfo stream)
     : IPlaybackClockFactory
 {
+    private const int EndOfSound = 0;
+
     public bool HasSoundDevice { get; private set; } = true;
 
     public IPlaybackClock CreateAt(TimeSpan position)
@@ -26,8 +28,15 @@ internal sealed class AudioClockFactory(
 
     private int ReadAudibleSamples(IMediaStream samples, Span<byte> buffer)
     {
-        var byteCount = samples.ReadUntilFull(buffer);
-        volume.ApplyTo(buffer[..byteCount]);
-        return byteCount;
+        try
+        {
+            var byteCount = samples.ReadUntilFull(buffer);
+            volume.ApplyTo(buffer[..byteCount]);
+            return byteCount;
+        }
+        catch (VideoToAsciiException)
+        {
+            return EndOfSound;
+        }
     }
 }
