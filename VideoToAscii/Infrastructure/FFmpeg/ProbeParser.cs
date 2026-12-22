@@ -14,11 +14,13 @@ internal static class ProbeParser
         var video = streams.FirstOrDefault(stream => stream is { CodecType: "video", Disposition: not { AttachedPic: 1 } })
             ?? throw new VideoToAsciiException($"\"{Path.GetFileName(filePath)}\" contains no video.");
 
+        var startTime = ParseSeconds(probe?.Format?.StartTime) ?? TimeSpan.Zero;
+
         return new MediaInfo(
             filePath,
-            ParseSeconds(probe?.Format?.StartTime) ?? TimeSpan.Zero,
+            startTime,
             ParseSeconds(probe?.Format?.Duration),
-            new VideoStreamInfo(video.Index, AspectRatioOf(video), FrameRateOf(video)),
+            new VideoStreamInfo(video.Index, ParseSeconds(video.StartTime) ?? startTime, AspectRatioOf(video), FrameRateOf(video)),
             [.. streams.Where(stream => stream.CodecType == "audio").Select(ToAudioStream)]);
     }
 

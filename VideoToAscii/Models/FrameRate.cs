@@ -13,6 +13,8 @@ internal readonly record struct FrameRate(int Numerator, int Denominator)
     public TimeSpan TimeOf(long frameIndex) =>
         TimeSpan.FromTicks((long)((Int128)frameIndex * TimeSpan.TicksPerSecond * Denominator / Numerator));
 
+    public TimeSpan NearestFrameTime(TimeSpan time) => TimeOf((long)Math.Round(time / FrameDuration));
+
     public static FrameRate FromFramesPerSecond(double framesPerSecond) =>
         new((int)Math.Round(framesPerSecond * 1000), 1000);
 

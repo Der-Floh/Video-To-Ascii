@@ -9,6 +9,7 @@ internal sealed record ProbeFormat(string? StartTime, string? Duration);
 internal sealed record ProbeStream(
     int Index,
     string? CodecType,
+    string? StartTime,
     int Width,
     int Height,
     string? SampleAspectRatio,

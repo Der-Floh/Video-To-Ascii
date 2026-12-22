@@ -68,6 +68,19 @@ internal sealed class VideoToAsciiCommand
         DefaultValueFactory = _ => AutomaticAcceleration,
     };
 
+    private readonly Option<int> _volume = new("--volume")
+    {
+        Description = "Volume from 0 to 100",
+        HelpName = "percent",
+        CustomParser = result => (int)OptionParsing.ParseNumber(result, minimum: 0, maximum: 100),
+        DefaultValueFactory = _ => 100,
+    };
+
+    private readonly Option<bool> _statistics = new("--stats")
+    {
+        Description = "Show audio/video offset, dropped frames and buffer level",
+    };
+
     public VideoToAsciiCommand(IPlaybackService playback, IExportService export, FrameRendererCatalog renderers)
     {
         _playback = playback;
@@ -84,10 +97,12 @@ internal sealed class VideoToAsciiCommand
             _strategy,
             _output,
             _withAudio,
+            _volume,
             _framesPerSecond,
             _size,
             _buffer,
             _hardwareAcceleration,
+            _statistics,
         };
         _root.SetAction(ExecuteAsync);
     }
@@ -102,7 +117,7 @@ internal sealed class VideoToAsciiCommand
             if (arguments.GetValue(_output) is { } output)
                 await _export.ExportAsync(ToExportOptions(arguments, output), cancellationToken);
             else
-                await _playback.PlayAsync(ToPlaybackOptions(arguments), cancellationToken);
+                await PlayAsync(arguments, cancellationToken);
 
             return ExitCodes.Success;
         }
@@ -117,6 +132,18 @@ internal sealed class VideoToAsciiCommand
         }
     }
 
+    private async Task PlayAsync(ParseResult arguments, CancellationToken cancellationToken)
+    {
+        var options = ToPlaybackOptions(arguments);
+        var report = await _playback.PlayAsync(options, cancellationToken);
+
+        if (report.Warning is not null)
+            await arguments.InvocationConfiguration.Error.WriteLineAsync(report.Warning);
+
+        if (options.ShowStatistics)
+            await arguments.InvocationConfiguration.Output.WriteLineAsync(report.ToString());
+    }
+
     private PlaybackOptions ToPlaybackOptions(ParseResult arguments) => new()
     {
         FilePath = arguments.GetRequiredValue(_file).FullName,
@@ -126,6 +153,8 @@ internal sealed class VideoToAsciiCommand
         Size = arguments.GetValue(_size),
         Buffer = TimeSpan.FromSeconds(arguments.GetValue(_buffer)),
         UseHardwareDecoding = !NoAcceleration.Equals(arguments.GetValue(_hardwareAcceleration), StringComparison.OrdinalIgnoreCase),
+        Volume = arguments.GetValue(_volume),
+        ShowStatistics = arguments.GetValue(_statistics),
     };
 
     private ExportOptions ToExportOptions(ParseResult arguments, FileInfo output) => new()

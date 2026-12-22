@@ -2,7 +2,7 @@ using VideoToAscii.Repositories;
 
 namespace VideoToAscii.Tests.Support;
 
-internal sealed class FakeVideoStream(int byteCount, int? stallAfterBytes = null, Exception? failure = null) : IMediaStream
+internal sealed class FakeMediaStream(int byteCount, int? stallAfterBytes = null, Exception? failure = null) : IMediaStream
 {
     private readonly ManualResetEventSlim _released = new(stallAfterBytes is null);
     private int _position;

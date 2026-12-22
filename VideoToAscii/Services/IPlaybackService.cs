@@ -4,5 +4,5 @@ namespace VideoToAscii.Services;
 
 internal interface IPlaybackService
 {
-    Task PlayAsync(PlaybackOptions options, CancellationToken cancellationToken);
+    Task<PlaybackReport> PlayAsync(PlaybackOptions options, CancellationToken cancellationToken);
 }

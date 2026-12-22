@@ -1,9 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 
 using VideoToAscii.Cli;
+using VideoToAscii.Infrastructure.Audio;
 using VideoToAscii.Infrastructure.FFmpeg;
 using VideoToAscii.Infrastructure.Terminal;
 using VideoToAscii.Infrastructure.Timing;
+using VideoToAscii.Localization;
 using VideoToAscii.Playback;
 using VideoToAscii.Rendering;
 using VideoToAscii.Repositories;
@@ -21,7 +23,9 @@ internal static class ServiceCollectionExtensions
             .AddSingleton<IMediaRepository, FFmpegMediaRepository>()
             .AddSingleton<IPlaybackService, PlaybackService>()
             .AddSingleton<IExportService, ExportService>()
+            .AddSingleton<IFrameSourceFactory, FramePrebufferFactory>()
             .AddFrameRenderers()
+            .AddAudio()
             .AddSingleton<ITerminal, ConsoleTerminal>()
             .AddFrameTimer()
             .AddSingleton(TimeProvider.System);
@@ -32,6 +36,17 @@ internal static class ServiceCollectionExtensions
             .AddSingleton<IFrameRenderer, JustAsciiRenderer>()
             .AddSingleton<IFrameRenderer, HalfBlockRenderer>()
             .AddSingleton<FrameRendererCatalog>();
+
+        private IServiceCollection AddAudio()
+        {
+            services
+                .AddSingleton<ISystemLanguage, SystemLanguage>()
+                .AddSingleton<AudioStreamSelector>();
+
+            return OperatingSystem.IsWindows()
+                ? services.AddSingleton<IAudioOutputFactory, WinMmAudioOutput.Factory>()
+                : services.AddSingleton<IAudioOutputFactory, AlsaAudioOutput.Factory>();
+        }
 
         private IServiceCollection AddFrameTimer() => OperatingSystem.IsWindows()
             ? services.AddSingleton<IFrameTimer, WindowsFrameTimer>()

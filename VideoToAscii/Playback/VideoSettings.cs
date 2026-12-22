@@ -9,6 +9,7 @@ internal sealed record VideoSettings(
     FrameRate FrameRate,
     TimeSpan Buffer,
     CellSize? MaximumSize,
+    int ReservedRows,
     bool UseHardwareDecoding)
 {
     public int BufferedFrames => Math.Max(2, (int)Math.Ceiling(Buffer / FrameRate.FrameDuration));
@@ -18,7 +19,7 @@ internal sealed record VideoSettings(
         var maximum = MaximumSize ?? terminalSize;
         var available = new CellSize(
             Math.Min(terminalSize.Columns, maximum.Columns),
-            Math.Min(terminalSize.Rows, maximum.Rows));
+            Math.Min(terminalSize.Rows - ReservedRows, maximum.Rows));
 
         return FrameLayout.Fit(Media.Video.AspectRatio, available, Renderer);
     }

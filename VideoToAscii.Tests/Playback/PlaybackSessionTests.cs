@@ -10,64 +10,72 @@ namespace VideoToAscii.Tests.Playback;
 public sealed class PlaybackSessionTests
 {
     private static readonly VideoSettings Settings = new(
-        FakeMediaRepository.Media, new FilledAsciiRenderer(), new FrameRate(10, 1), TimeSpan.FromSeconds(1), MaximumSize: null, UseHardwareDecoding: false);
+        FakeMediaRepository.Media, new FilledAsciiRenderer(), new FrameRate(10, 1), TimeSpan.FromSeconds(1), MaximumSize: null, ReservedRows: 0, UseHardwareDecoding: false);
+
+    private static readonly TimeSpan FastDecoding = TimeSpan.FromMilliseconds(5);
 
     private readonly FakeTimeProvider _time = new();
     private readonly FakeFrameTimer _timer;
     private readonly FakeTerminal _terminal = new();
     private readonly PlaybackStatistics _statistics = new();
+    private readonly SystemClock _clock;
+    private readonly long _startedAt;
 
-    public PlaybackSessionTests() => _timer = new FakeFrameTimer(_time);
+    public PlaybackSessionTests()
+    {
+        _timer = new FakeFrameTimer(_time);
+        _clock = new SystemClock(_time, TimeSpan.Zero);
+        _startedAt = _time.GetTimestamp();
+    }
 
     [Fact]
     public void Plays_every_frame_in_real_time()
     {
-        var clock = Play(new FakeMediaRepository(request => new FakeVideoStream(request.Size.ByteCount * 8)));
+        Play(Decode(frameCount: 50, _ => FastDecoding));
 
-        Assert.Equal(8, _statistics.ShownFrames);
+        Assert.Equal(50, _statistics.ShownFrames);
         Assert.Equal(0, _statistics.DroppedFrames);
-        Assert.InRange(clock.Position.TotalSeconds, 0.8, 0.82);
+        Assert.InRange(_clock.Position.TotalSeconds, 5, 5.02);
     }
 
     [Fact]
-    public void Holds_the_clock_while_decoding_cannot_keep_up()
+    public void Pauses_the_clock_during_a_long_decoding_hiccup()
     {
-        FakeVideoStream? video = null;
-        var repository = new FakeMediaRepository(request =>
-            video = new FakeVideoStream(request.Size.ByteCount * 14, stallAfterBytes: request.Size.ByteCount * 11));
-        var stalledFor = TimeSpan.Zero;
-        _timer.Waiting = duration =>
-        {
-            if (_statistics.ShownFrames < 11)
-                return;
+        Play(Decode(frameCount: 40, index => index == 20 ? TimeSpan.FromSeconds(4) : FastDecoding));
 
-            stalledFor += duration;
-            if (stalledFor > TimeSpan.FromSeconds(3))
-                video!.Release();
-        };
-
-        var clock = Play(repository);
-
-        Assert.Equal(14, _statistics.ShownFrames + _statistics.DroppedFrames);
-        Assert.InRange(clock.Position.TotalSeconds, 1.4, 1.5);
+        Assert.Equal(40, _statistics.ShownFrames + _statistics.DroppedFrames);
+        Assert.InRange(_statistics.DroppedFrames, 0, 4);
+        Assert.InRange(_clock.Position.TotalSeconds, 4, 4.02);
+        Assert.InRange(_time.GetElapsedTime(_startedAt).TotalSeconds, 6, 8);
     }
 
     [Fact]
-    public void Restarts_the_picture_at_the_current_position_after_a_resize()
+    public void Shows_most_frames_even_if_decoding_is_slower_than_real_time()
     {
-        var repository = new FakeMediaRepository(request => new FakeVideoStream(request.Size.ByteCount * 8));
+        Play(Decode(frameCount: 60, _ => TimeSpan.FromMilliseconds(200)));
+
+        Assert.InRange(_statistics.ShownFrames, 40, 60);
+        Assert.InRange(_clock.Position.TotalSeconds, 6, 6.3);
+    }
+
+    [Fact]
+    public void Restarts_only_the_picture_at_the_current_position_after_a_resize()
+    {
+        var decoder = Decode(frameCount: 50, _ => FastDecoding);
         _timer.Waiting = _ =>
         {
-            if (_statistics.ShownFrames == 4)
+            if (_statistics.ShownFrames == 20)
                 _terminal.Size = new CellSize(40, 20);
         };
 
-        Play(repository);
+        Play(decoder);
 
-        Assert.Equal(2, repository.VideoRequests.Count);
-        Assert.Equal(new PixelSize(10, 5), repository.VideoRequests[0].Size);
-        Assert.Equal(new PixelSize(20, 10), repository.VideoRequests[1].Size);
-        Assert.InRange(repository.VideoRequests[1].Start.TotalSeconds, 0.3, 0.6);
+        Assert.Equal(2, decoder.Openings.Count);
+        Assert.Equal(new PixelSize(10, 5), decoder.Openings[0].Layout.Pixels);
+        Assert.Equal(new PixelSize(20, 10), decoder.Openings[1].Layout.Pixels);
+        Assert.InRange(decoder.Openings[1].Start.TotalSeconds, 2, 2.2);
+        Assert.InRange(_clock.Position.TotalSeconds, 5, 5.02);
+        Assert.InRange(_time.GetElapsedTime(_startedAt).TotalSeconds, 5, 5.2);
     }
 
     [Fact]
@@ -80,19 +88,18 @@ public sealed class PlaybackSessionTests
                 cancellation.Cancel();
         };
 
-        PlayUntil(cancellation.Token, new FakeMediaRepository(request => new FakeVideoStream(request.Size.ByteCount * 8)));
+        PlayUntil(cancellation.Token, Decode(frameCount: 50, _ => FastDecoding));
 
         Assert.Equal(3, _statistics.ShownFrames);
     }
 
-    private SystemClock Play(FakeMediaRepository repository) => PlayUntil(TestContext.Current.CancellationToken, repository);
+    private SimulatedDecoder Decode(int frameCount, Func<int, TimeSpan> decodingTimeOfFrame) => new(_time, frameCount, decodingTimeOfFrame);
 
-    private SystemClock PlayUntil(CancellationToken cancellationToken, FakeMediaRepository repository)
+    private void Play(SimulatedDecoder decoder) => PlayUntil(TestContext.Current.CancellationToken, decoder);
+
+    private void PlayUntil(CancellationToken cancellationToken, SimulatedDecoder decoder)
     {
-        var clock = new SystemClock(_time, TimeSpan.Zero);
-        using var video = new VideoTrack(repository, _terminal, _time, Settings, _statistics, TimeSpan.Zero);
-
-        new PlaybackSession(video, clock, _timer).Run(cancellationToken);
-        return clock;
+        using var video = new VideoTrack(decoder, _terminal, _time, Settings, _statistics, TimeSpan.Zero);
+        new PlaybackSession(video, _clock, _timer).Run(cancellationToken);
     }
 }

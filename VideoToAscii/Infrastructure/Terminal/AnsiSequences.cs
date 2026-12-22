@@ -8,6 +8,8 @@ internal static class AnsiSequences
 
     public static ReadOnlySpan<byte> ClearScreen => "\e[0m\e[2J"u8;
 
+    public static ReadOnlySpan<byte> ClearRestOfLine => "\e[K"u8;
+
     public static ReadOnlySpan<byte> BeginSynchronizedUpdate => "\e[?2026h"u8;
 
     public static ReadOnlySpan<byte> EndSynchronizedUpdate => "\e[?2026l"u8;

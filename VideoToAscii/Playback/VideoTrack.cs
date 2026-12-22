@@ -1,6 +1,4 @@
 using VideoToAscii.Infrastructure.Terminal;
-using VideoToAscii.Models;
-using VideoToAscii.Repositories;
 
 namespace VideoToAscii.Playback;
 
@@ -9,7 +7,7 @@ internal sealed class VideoTrack : IDisposable
     private static readonly TimeSpan StallTolerance = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan StartTolerance = TimeSpan.FromSeconds(1);
 
-    private readonly IMediaRepository _repository;
+    private readonly IFrameSourceFactory _frameSources;
     private readonly ITerminal _terminal;
     private readonly TimeProvider _time;
     private readonly VideoSettings _settings;
@@ -21,9 +19,9 @@ internal sealed class VideoTrack : IDisposable
     private FramePresenter _presenter;
 
     public VideoTrack(
-        IMediaRepository repository, ITerminal terminal, TimeProvider time, VideoSettings settings, PlaybackStatistics statistics, TimeSpan start)
+        IFrameSourceFactory frameSources, ITerminal terminal, TimeProvider time, VideoSettings settings, PlaybackStatistics statistics, TimeSpan start)
     {
-        _repository = repository;
+        _frameSources = frameSources;
         _terminal = terminal;
         _time = time;
         _settings = settings;
@@ -33,6 +31,10 @@ internal sealed class VideoTrack : IDisposable
         _frames = OpenFrames(start);
         _presenter = new FramePresenter(_frames, _display, statistics, start);
     }
+
+    public int BufferedFrames => _frames.Count;
+
+    public int BufferCapacity => _frames.Capacity;
 
     public bool IsReady => _frames.HasEnded || _frames.Count == _frames.Capacity;
 
@@ -75,10 +77,5 @@ internal sealed class VideoTrack : IDisposable
         _settings.FrameRate.FrameDuration,
         _time);
 
-    private FramePrebuffer OpenFrames(TimeSpan start)
-    {
-        var request = new VideoRequest(_display.Layout.Pixels, _settings.FrameRate, start, _settings.UseHardwareDecoding);
-        var video = _repository.OpenRgbFrames(_settings.Media, request);
-        return new FramePrebuffer(video, _settings.Renderer, _display.Layout, _settings.FrameRate, start, _settings.BufferedFrames);
-    }
+    private IFrameSource OpenFrames(TimeSpan start) => _frameSources.OpenAt(start, _display.Layout, _settings);
 }

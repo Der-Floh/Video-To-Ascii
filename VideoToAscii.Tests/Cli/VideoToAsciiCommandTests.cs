@@ -121,7 +121,21 @@ public sealed class VideoToAsciiCommandTests : IDisposable
         Assert.False(_playback.ReceivedOptions.UseHardwareDecoding);
     }
 
+    [Fact]
+    public async Task Prints_warnings_and_requested_statistics()
+    {
+        var playback = new FakePlaybackService(warning: "The file has no sound.");
+
+        await InvokeAsync(playback, "-f", _video, "-a", "--volume", "40", "--stats");
+
+        Assert.Equal(40, playback.ReceivedOptions?.Volume);
+        Assert.Contains("The file has no sound.", _error.ToString());
+        Assert.Contains("300 frames shown, 2 dropped. A/V offset: 1.5 ms on average, 9.0 ms at most.", _output.ToString());
+    }
+
     [Theory]
+    [InlineData("--volume", "101")]
+    [InlineData("--volume", "loud")]
     [InlineData("--fps", "0")]
     [InlineData("--fps", "fast")]
     [InlineData("--size", "160")]

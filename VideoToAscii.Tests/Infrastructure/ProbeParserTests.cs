@@ -11,7 +11,7 @@ public sealed class ProbeParserTests
         var media = ProbeParser.Parse("movie.mkv", """
             {
               "streams": [
-                { "index": 0, "codec_type": "video", "width": 1920, "height": 1080, "avg_frame_rate": "30000/1001", "disposition": { "default": 1 } },
+                { "index": 0, "codec_type": "video", "start_time": "0.000000", "width": 1920, "height": 1080, "avg_frame_rate": "30000/1001", "disposition": { "default": 1 } },
                 { "index": 1, "codec_type": "audio", "disposition": { "default": 0 }, "tags": { "language": "eng" } },
                 { "index": 2, "codec_type": "subtitle" },
                 { "index": 3, "codec_type": "audio", "disposition": { "default": 1 }, "tags": { "language": "ger" } }
@@ -22,8 +22,23 @@ public sealed class ProbeParserTests
 
         Assert.Equal(TimeSpan.FromMilliseconds(-21), media.StartTime);
         Assert.Equal(TimeSpan.FromSeconds(12.5), media.Duration);
-        Assert.Equal(new VideoStreamInfo(0, 1920 / 1080.0, new FrameRate(30000, 1001)), media.Video);
+        Assert.Equal(new VideoStreamInfo(0, TimeSpan.Zero, 1920 / 1080.0, new FrameRate(30000, 1001)), media.Video);
         Assert.Equal([new AudioStreamInfo(1, "eng", false), new AudioStreamInfo(3, "ger", true)], media.AudioStreams);
+    }
+
+    [Theory]
+    [InlineData("0.000000", "0.000000", 0)]
+    [InlineData("-0.021000", "0.000000", -40)]
+    [InlineData("0.000000", "0.500000", -20)]
+    [InlineData("1.400000", "1.410000", 1370)]
+    public void Time_zero_lies_on_the_frame_grid_of_the_video(string containerStart, string videoStart, int expectedMilliseconds)
+    {
+        var media = ProbeParser.Parse("clip.mp4", $$"""
+            { "streams": [ { "index": 0, "codec_type": "video", "start_time": "{{videoStart}}", "width": 4, "height": 3, "avg_frame_rate": "25/1" } ],
+              "format": { "start_time": "{{containerStart}}" } }
+            """);
+
+        Assert.Equal(expectedMilliseconds, media.TimeZero.TotalMilliseconds, precision: 3);
     }
 
     [Fact]

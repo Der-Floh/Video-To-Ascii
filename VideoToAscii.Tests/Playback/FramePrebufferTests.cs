@@ -14,7 +14,7 @@ public sealed class FramePrebufferTests
     [Fact]
     public void Prepares_frames_ahead_in_order_and_with_timestamps()
     {
-        using var prebuffer = Create(new FakeVideoStream(Layout.Pixels.ByteCount * 8), capacity: 5);
+        using var prebuffer = Create(new FakeMediaStream(Layout.Pixels.ByteCount * 8), capacity: 5);
 
         Assert.True(SpinWait.SpinUntil(() => prebuffer.Count == 5, Timeout));
         Assert.False(prebuffer.HasEnded);
@@ -33,7 +33,7 @@ public sealed class FramePrebufferTests
     [Fact]
     public void Ignores_an_incomplete_last_frame()
     {
-        using var prebuffer = Create(new FakeVideoStream((Layout.Pixels.ByteCount * 2) + 1), capacity: 5);
+        using var prebuffer = Create(new FakeMediaStream((Layout.Pixels.ByteCount * 2) + 1), capacity: 5);
 
         Assert.True(SpinWait.SpinUntil(() => prebuffer.HasEnded, Timeout));
         Assert.Equal(2, prebuffer.Count);
@@ -43,7 +43,7 @@ public sealed class FramePrebufferTests
     public void Passes_decoding_errors_on_after_the_last_good_frame()
     {
         var failure = new VideoToAsciiException("broken stream");
-        using var prebuffer = Create(new FakeVideoStream(Layout.Pixels.ByteCount, failure: failure), capacity: 5);
+        using var prebuffer = Create(new FakeMediaStream(Layout.Pixels.ByteCount, failure: failure), capacity: 5);
 
         Assert.True(SpinWait.SpinUntil(() => prebuffer.HasEnded, Timeout));
         Assert.True(prebuffer.TryTake(out _));
@@ -53,7 +53,7 @@ public sealed class FramePrebufferTests
     [Fact]
     public void Disposing_stops_decoding()
     {
-        var video = new FakeVideoStream(int.MaxValue);
+        var video = new FakeMediaStream(int.MaxValue);
         var prebuffer = Create(video, capacity: 2);
 
         prebuffer.Dispose();
@@ -61,6 +61,6 @@ public sealed class FramePrebufferTests
         Assert.True(video.IsDisposed);
     }
 
-    private static FramePrebuffer Create(FakeVideoStream video, int capacity) =>
+    private static FramePrebuffer Create(FakeMediaStream video, int capacity) =>
         new(video, Renderer, Layout, new FrameRate(10, 1), start: TimeSpan.FromSeconds(3), capacity);
 }

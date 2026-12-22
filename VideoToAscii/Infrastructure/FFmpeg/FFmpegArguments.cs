@@ -14,9 +14,10 @@ internal static class FFmpegArguments
     public static IReadOnlyList<string> ForVideo(MediaInfo media, VideoRequest request)
     {
         string[] acceleration = request.UseHardwareDecoding ? ["-hwaccel", "auto"] : [];
-        var origin = ToSeconds(media.StartTime + request.Start);
+        var firstFrame = media.TimeZero + request.Start;
+        var halfFrame = request.FrameRate.FrameDuration / 2;
         var filters =
-            $"fps={request.FrameRate}:start_time={origin}," +
+            $"fps={request.FrameRate}:start_time={ToSeconds(firstFrame)}," +
             $"scale={request.Size.Width}:{request.Size.Height}:flags=area," +
             "setpts=PTS-STARTPTS";
 
@@ -24,7 +25,7 @@ internal static class FFmpegArguments
         [
             .. Common,
             .. acceleration,
-            .. InputAt(media, request.Start),
+            .. InputFrom(media, firstFrame - halfFrame),
             "-map", $"0:{media.Video.Index}",
             "-vf", filters,
             "-pix_fmt", "rgb24",
@@ -34,24 +35,26 @@ internal static class FFmpegArguments
 
     public static IReadOnlyList<string> ForAudio(MediaInfo media, AudioStreamInfo stream, TimeSpan start)
     {
-        var originInSamples = Math.Round((media.StartTime + start).TotalSeconds * AudioFormat.SampleRate);
+        var firstSample = media.TimeZero + start;
+        var firstSampleIndex = Math.Round(firstSample.TotalSeconds * AudioFormat.SampleRate);
 
         return
         [
             .. Common,
-            .. InputAt(media, start),
+            .. InputFrom(media, firstSample),
             "-map", $"0:{stream.Index}",
-            "-af", $"aresample={AudioFormat.SampleRate}:async=1:first_pts={originInSamples}",
+            "-af", $"aresample={AudioFormat.SampleRate}:async=1:first_pts={firstSampleIndex}",
             "-ac", $"{AudioFormat.Channels}",
             "-f", "s16le", "pipe:1",
         ];
     }
 
-    // Two ffmpeg processes only agree on time zero with -copyts plus an explicit origin in their filters.
+    // Two ffmpeg processes only agree on time zero with -copyts plus an explicit start in their filters.
     // Otherwise each one shifts its own stream to zero and a late audio track plays too early.
-    private static string[] InputAt(MediaInfo media, TimeSpan start)
+    private static string[] InputFrom(MediaInfo media, TimeSpan timestamp)
     {
-        string[] seek = start > TimeSpan.Zero ? ["-ss", ToSeconds(start)] : [];
+        var seekPosition = timestamp - media.StartTime;
+        string[] seek = seekPosition > TimeSpan.Zero ? ["-ss", ToSeconds(seekPosition)] : [];
         return ["-copyts", .. seek, "-i", ToInput(media.FilePath)];
     }
 

@@ -17,13 +17,16 @@ public sealed class FFmpegMediaRepositoryTests(FlashAndBeepClips clips) : IClass
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
     [Theory]
-    [InlineData("aligned.mkv", 0)]
-    [InlineData("late-audio.mkv", 0)]
-    [InlineData("late-audio.mkv", 2.3)]
-    [InlineData("shifted-start.ts", 0)]
-    public async Task Flashes_and_beeps_stay_together(string clip, double startSeconds)
+    [InlineData("aligned.mkv", 0, 0)]
+    [InlineData("aligned.mkv", 2.3, 0)]
+    [InlineData("late-audio.mkv", 0, 0)]
+    [InlineData("late-audio.mkv", 2.3, 0)]
+    [InlineData("picture-10ms-late.mkv", 0, 10)]
+    [InlineData("picture-10ms-late.mkv", 2.3, 10)]
+    [InlineData("shifted-start.ts", 0, 0)]
+    public async Task Flashes_and_beeps_keep_their_original_distance(string clip, double startSeconds, int pictureDelayInMilliseconds)
     {
-        var start = TimeSpan.FromSeconds(startSeconds);
+        var start = FrameRate.NearestFrameTime(TimeSpan.FromSeconds(startSeconds));
         var media = await _repository.GetInfoAsync(clips.PathOf(clip), CancellationToken);
 
         var flashes = FindFlashes(media, start);
@@ -33,7 +36,7 @@ public sealed class FFmpegMediaRepositoryTests(FlashAndBeepClips clips) : IClass
         Assert.Equal(firstEvent, flashes[0].TotalSeconds, tolerance: 0.05);
         Assert.Equal(flashes.Count, beeps.Count);
         Assert.All(flashes.Zip(beeps), pair =>
-            Assert.True((pair.First - pair.Second).Duration() <= FrameRate.FrameDuration, $"flash {pair.First}, beep {pair.Second}"));
+            Assert.Equal(pictureDelayInMilliseconds, (pair.First - pair.Second).TotalMilliseconds, tolerance: 2));
     }
 
     [Fact]

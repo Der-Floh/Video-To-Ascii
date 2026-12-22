@@ -7,6 +7,8 @@ internal sealed class SystemClock(TimeProvider time, TimeSpan start) : IPlayback
 
     public TimeSpan Position => _resumedAt is { } resumedAt ? _pausedAt + time.GetElapsedTime(resumedAt) : _pausedAt;
 
+    public bool HasSoundLeft => false;
+
     public void Resume() => _resumedAt ??= time.GetTimestamp();
 
     public void Pause()
