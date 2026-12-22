@@ -69,12 +69,13 @@ Download the latest [Release](https://github.com/Der-Floh/Video-To-Ascii/release
 ### Options
 
 ```
+videotoascii <video> [options]
+
 Options:
-  -f, --file <path>                Input video file (required)
-  -s, --strategy <name>            Rendering strategy (default: filled-ascii)
-                                   Available: filled-ascii, ascii-color, just-ascii, half-block
-  -a, --with-audio                 Play the sound (default: off)
+  -s, --strategy <name>            Rendering strategy (default: half-block)
+                                   Available: half-block, filled-ascii, ascii-color, just-ascii
   -o, --output <path>              Export to a file instead of playing
+  --no-audio                       Play without sound
   --volume <percent>               Volume from 0 to 100 (default: 100)
   --start <time>                   Start position, for example 90 or 1:30
   --loop                           Repeat until stopped
@@ -83,8 +84,13 @@ Options:
   --buffer <seconds>               How much to prepare ahead (default: 1)
   --hwaccel <auto|none>            Decode on the graphics card if possible (default: auto)
   --stats                          Show A/V offset, dropped frames and buffer level
+  -f, --file <path>                The video, if you prefer to name it
   --help                           Display help information
 ```
+
+### Open videos from the Windows Explorer
+
+Right-click a video, choose **Open with** > **Choose another app** and select `VideoToAscii.exe`. The video plays in its own window, which closes at the end. Dropping a video onto `VideoToAscii.exe` works too.
 
 ### Keys
 
@@ -100,10 +106,10 @@ Options:
 
 | Strategy | Look |
 |---|---|
+| `half-block` | Two pixels per character, the most detailed picture |
 | `filled-ascii` | Colored blocks: `░▒▓█` |
 | `ascii-color` | Colored characters: `.*es◍` |
 | `just-ascii` | Plain characters without color: `.:!+*e$@8` |
-| `half-block` | Two pixels per character, the most detailed picture |
 
 ### Export formats
 
@@ -119,16 +125,16 @@ Options:
 
 ```bash
 # Play a video
-videotoascii -f video.mp4
+videotoascii video.mp4
 
-# Play with sound and the most detailed picture
-videotoascii -f video.mp4 -a -s half-block
+# Play as classic ASCII art without sound
+videotoascii video.mp4 -s just-ascii --no-audio
 
 # Start at 1:30 and repeat until stopped
-videotoascii -f video.mp4 --start 1:30 --loop
+videotoascii video.mp4 --start 1:30 --loop
 
 # Export 10 frames per second at a fixed size
-videotoascii -f video.mp4 -o video.cast --fps 10 --size 120x34
+videotoascii video.mp4 -o video.cast --fps 10 --size 120x34
 ```
 
 ## Building
@@ -137,7 +143,7 @@ You need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) an
 
 ```bash
 # Run from source
-dotnet run --project VideoToAscii -- -f video.mp4 -a
+dotnet run --project VideoToAscii -- video.mp4
 
 # Run the tests
 dotnet test --solution VideoToAscii.slnx

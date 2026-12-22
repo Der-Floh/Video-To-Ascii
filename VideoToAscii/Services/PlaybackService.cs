@@ -64,7 +64,7 @@ internal sealed class PlaybackService(
             statistics.AverageDelay,
             statistics.LongestDelay,
             statistics.AverageKibibytesPerFrame,
-            sound is null && options.WithAudio ? "The file has no sound." : sound?.Problem);
+            sound?.Problem);
     }
 
     private AudioClockFactory? CreateSound(MediaInfo media, PlaybackOptions options, VolumeControl volume) =>

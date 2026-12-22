@@ -25,7 +25,7 @@ Plays videos as ASCII art in your terminal, with synchronized sound.
 
 ## Key Features
 * Sound and picture stay in sync, even on a slow terminal
-* Four rendering strategies: `filled-ascii`, `ascii-color`, `just-ascii`, `half-block`
+* Four rendering strategies: `half-block`, `filled-ascii`, `ascii-color`, `just-ascii`
 * Pause, seek and change the volume with the keyboard
 * Hardware decoding where available
 * Plays every format your FFmpeg installation supports
@@ -41,12 +41,13 @@ Plays videos as ASCII art in your terminal, with synchronized sound.
 ### Options
 
 ```
+videotoascii [video] [options]
+
 Options:
-  -f, --file [path]                Input video file (required)
-  -s, --strategy [name]            Rendering strategy (default: filled-ascii)
-                                   Available: filled-ascii, ascii-color, just-ascii, half-block
-  -a, --with-audio                 Play the sound (default: off)
+  -s, --strategy [name]            Rendering strategy (default: half-block)
+                                   Available: half-block, filled-ascii, ascii-color, just-ascii
   -o, --output [path]              Export to a file instead of playing
+  --no-audio                       Play without sound
   --volume [percent]               Volume from 0 to 100 (default: 100)
   --start [time]                   Start position, for example 90 or 1:30
   --loop                           Repeat until stopped
@@ -55,6 +56,7 @@ Options:
   --buffer [seconds]               How much to prepare ahead (default: 1)
   --hwaccel [auto|none]            Decode on the graphics card if possible (default: auto)
   --stats                          Show A/V offset, dropped frames and buffer level
+  -f, --file [path]                The video, if you prefer to name it
   --help                           Display help information
 ```
 
@@ -70,13 +72,13 @@ Options:
 
 ```bash
 # Play a video
-videotoascii -f video.mp4
+videotoascii video.mp4
 
-# Play with sound and the most detailed picture
-videotoascii -f video.mp4 -a -s half-block
+# Play as classic ASCII art without sound
+videotoascii video.mp4 -s just-ascii --no-audio
 
 # Export to a file
-videotoascii -f video.mp4 -o output.ps1
+videotoascii video.mp4 -o output.ps1
 ```
 ]]></description>
         <releaseNotes><![CDATA[

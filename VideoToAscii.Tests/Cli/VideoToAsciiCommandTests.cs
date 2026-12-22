@@ -30,17 +30,56 @@ public sealed class VideoToAsciiCommandTests : IDisposable
         Assert.Null(_playback.ReceivedOptions);
     }
 
-    [Theory]
-    [InlineData("-f")]
-    [InlineData("--file")]
-    public async Task Plays_silently_with_filled_ascii_by_default(string fileAlias)
+    [Fact]
+    public async Task Plays_a_bare_path_with_sound_and_half_blocks()
     {
-        Assert.Equal(ExitCodes.Success, await InvokeAsync(fileAlias, _video));
+        Assert.Equal(ExitCodes.Success, await InvokeAsync(_video));
 
         Assert.NotNull(_playback.ReceivedOptions);
         Assert.Equal(_video, _playback.ReceivedOptions.FilePath);
-        Assert.Equal("filled-ascii", _playback.ReceivedOptions.Strategy);
-        Assert.False(_playback.ReceivedOptions.WithAudio);
+        Assert.Equal("half-block", _playback.ReceivedOptions.Strategy);
+        Assert.True(_playback.ReceivedOptions.WithAudio);
+    }
+
+    [Theory]
+    [InlineData("-f", "{video}")]
+    [InlineData("--file", "{video}")]
+    [InlineData("-a", "{video}")]
+    [InlineData("--stats", "--loop", "{video}")]
+    [InlineData("{video}", "-a", "-s", "half-block", "--stats")]
+    [InlineData("-s", "just-ascii", "{video}", "--volume", "50")]
+    public async Task Finds_the_video_anywhere_among_the_options(params string[] arguments)
+    {
+        Assert.Equal(ExitCodes.Success, await InvokeAsync([.. arguments.Select(argument => argument.Replace("{video}", _video))]));
+
+        Assert.Equal(_video, _playback.ReceivedOptions?.FilePath);
+    }
+
+    [Fact]
+    public async Task Plays_files_whose_name_starts_with_an_at_sign()
+    {
+        var video = _directory.CreateFile("@home.mp4");
+
+        Assert.Equal(ExitCodes.Success, await InvokeAsync(Path.GetRelativePath(Environment.CurrentDirectory, video)));
+
+        Assert.Equal(video, _playback.ReceivedOptions?.FilePath);
+    }
+
+    [Fact]
+    public async Task Rejects_a_video_given_twice()
+    {
+        Assert.Equal(ExitCodes.Failure, await InvokeAsync(_video, "-f", _video));
+
+        Assert.Null(_playback.ReceivedOptions);
+        Assert.Contains("only once", _error.ToString());
+    }
+
+    [Fact]
+    public async Task Asks_for_a_video_if_there_are_only_options()
+    {
+        Assert.Equal(ExitCodes.Failure, await InvokeAsync("--stats"));
+
+        Assert.Contains("Which video?", _error.ToString());
     }
 
     [Theory]
@@ -60,6 +99,8 @@ public sealed class VideoToAsciiCommandTests : IDisposable
     [InlineData(true, "--with-audio")]
     [InlineData(true, "-a", "true")]
     [InlineData(false, "-a", "false")]
+    [InlineData(false, "--no-audio")]
+    [InlineData(false, "-a", "--no-audio")]
     public async Task Accepts_every_audio_form(bool expected, params string[] audioArguments)
     {
         await InvokeAsync(["-f", _video, .. audioArguments]);
@@ -88,7 +129,7 @@ public sealed class VideoToAsciiCommandTests : IDisposable
 
     [Theory]
     [InlineData("-f", "missing.mp4")]
-    [InlineData("-s", "just-ascii")]
+    [InlineData("missing.mp4")]
     public async Task Rejects_a_missing_file(params string[] arguments)
     {
         Assert.Equal(ExitCodes.Failure, await InvokeAsync(arguments));
@@ -117,7 +158,7 @@ public sealed class VideoToAsciiCommandTests : IDisposable
     [Fact]
     public async Task Passes_video_options_on()
     {
-        await InvokeAsync("-f", _video, "--fps", "23.976", "--size", "160x45", "--buffer", "2.5", "--hwaccel", "none");
+        await InvokeAsync(_video, "--fps", "23.976", "--size", "160x45", "--buffer", "2.5", "--hwaccel", "none");
 
         Assert.NotNull(_playback.ReceivedOptions);
         Assert.Equal(23.976, _playback.ReceivedOptions.FrameRate?.FramesPerSecond);
@@ -129,12 +170,12 @@ public sealed class VideoToAsciiCommandTests : IDisposable
     [Fact]
     public async Task Prints_warnings_and_requested_statistics()
     {
-        var playback = new FakePlaybackService(warning: "The file has no sound.");
+        var playback = new FakePlaybackService(warning: "No sound device.");
 
         await InvokeAsync(playback, "-f", _video, "-a", "--volume", "40", "--stats");
 
         Assert.Equal(40, playback.ReceivedOptions?.Volume);
-        Assert.Contains("The file has no sound.", _error.ToString());
+        Assert.Contains("No sound device.", _error.ToString());
         Assert.Contains("300 frames shown, 2 dropped. A/V offset: 1.5 ms on average, 9.0 ms at most.", _output.ToString());
     }
 

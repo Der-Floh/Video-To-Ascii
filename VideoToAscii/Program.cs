@@ -4,4 +4,4 @@ using VideoToAscii;
 using VideoToAscii.Cli;
 
 await using var services = new ServiceCollection().AddVideoToAscii().BuildServiceProvider();
-return await services.GetRequiredService<VideoToAsciiCommand>().InvokeAsync(args);
+return await services.GetRequiredService<Application>().RunAsync(args);

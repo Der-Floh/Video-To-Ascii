@@ -57,7 +57,7 @@ jobs:
           ffmpeg -v error -f lavfi -i testsrc2=s=320x180:r=30:d=2 -f lavfi -i sine=d=2 -shortest clip.mp4
           ./VideoToAscii --version
           for extension in txt json bat ps1 sh cast; do
-            ./VideoToAscii -f clip.mp4 -o "clip.$extension" --size 80x25
+            ./VideoToAscii clip.mp4 -o "clip.$extension" --size 80x25
           done
           test "$(wc -c < "$(ls VideoToAscii.exe VideoToAscii 2>/dev/null | head -1)")" -lt 5242880
 

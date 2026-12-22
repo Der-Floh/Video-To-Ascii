@@ -20,6 +20,7 @@ internal static class ServiceCollectionExtensions
     extension(IServiceCollection services)
     {
         public IServiceCollection AddVideoToAscii() => services
+            .AddSingleton<Application>()
             .AddSingleton<VideoToAsciiCommand>()
             .AddSingleton(_ => FFmpegLocator.ForCurrentEnvironment())
             .AddSingleton<IMediaRepository, FFmpegMediaRepository>()
@@ -30,6 +31,7 @@ internal static class ServiceCollectionExtensions
             .AddFrameRenderers()
             .AddAudio()
             .AddSingleton<ITerminal, ConsoleTerminal>()
+            .AddSingleton<IConsoleWindow, ConsoleWindow>()
             .AddSingleton<IPlayerInput, KeyboardInput>()
             .AddFrameTimer()
             .AddSingleton(TimeProvider.System);

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.CommandLine.Parsing;
 
 using VideoToAscii.Models;
 using VideoToAscii.Rendering;
@@ -19,7 +20,7 @@ internal sealed class VideoToAsciiCommand
           Q, Esc        Quit
         """;
 
-    private const string DefaultStrategy = "filled-ascii";
+    private const string DefaultStrategy = "half-block";
     private const string AutomaticAcceleration = "auto";
     private const string NoAcceleration = "none";
 
@@ -27,11 +28,16 @@ internal sealed class VideoToAsciiCommand
     private readonly IExportService _export;
     private readonly RootCommand _root;
 
+    private readonly Argument<FileInfo> _video = new("video")
+    {
+        Description = "Video file to play",
+        Arity = ArgumentArity.ZeroOrOne,
+    };
+
     private readonly Option<FileInfo> _file = new("--file", "-f")
     {
-        Description = "Input video file",
+        Description = "Video file to play, same as <video>",
         HelpName = "path",
-        Required = true,
     };
 
     private readonly Option<string> _strategy = new("--strategy", "-s", "--strat")
@@ -49,6 +55,12 @@ internal sealed class VideoToAsciiCommand
     private readonly Option<bool> _withAudio = new("--with-audio", "-a", "--audio")
     {
         Description = "Play audio track",
+        DefaultValueFactory = _ => true,
+    };
+
+    private readonly Option<bool> _withoutAudio = new("--no-audio")
+    {
+        Description = "Play without sound",
     };
 
     private readonly Option<TimeSpan> _start = new("--start")
@@ -109,6 +121,7 @@ internal sealed class VideoToAsciiCommand
         _playback = playback;
         _export = export;
 
+        _video.AcceptExistingOnly();
         _file.AcceptExistingOnly();
         _strategy.AcceptOnlyFromAmong(StringComparer.OrdinalIgnoreCase, renderers.Names);
         _output.AcceptLegalFilePathsOnly();
@@ -116,10 +129,12 @@ internal sealed class VideoToAsciiCommand
 
         _root = new RootCommand(Description)
         {
+            _video,
             _file,
             _strategy,
             _output,
             _withAudio,
+            _withoutAudio,
             _volume,
             _start,
             _loop,
@@ -129,11 +144,26 @@ internal sealed class VideoToAsciiCommand
             _hardwareAcceleration,
             _statistics,
         };
+        _root.Validators.Add(RequireOneVideo);
         _root.SetAction(ExecuteAsync);
     }
 
-    public Task<int> InvokeAsync(string[] args, InvocationConfiguration? configuration = null) =>
-        _root.Parse(args is [] ? ["--help"] : args).InvokeAsync(configuration);
+    public Task<int> InvokeAsync(string[] args, InvocationConfiguration? configuration = null)
+    {
+        var allowFileNamesWithAtSign = new ParserConfiguration { ResponseFileTokenReplacer = null };
+        return _root.Parse(args is [] ? ["--help"] : args, allowFileNamesWithAtSign).InvokeAsync(configuration);
+    }
+
+    private void RequireOneVideo(CommandResult command)
+    {
+        var isGivenDirectly = command.GetResult(_video) is { Tokens.Count: > 0 };
+        var isGivenAsOption = command.GetResult(_file) is not null;
+
+        if (isGivenDirectly && isGivenAsOption)
+            command.AddError("Give the video only once, either directly or with --file.");
+        else if (!isGivenDirectly && !isGivenAsOption)
+            command.AddError("Which video? Give its path, for example: VideoToAscii video.mp4");
+    }
 
     private async Task<int> ExecuteAsync(ParseResult arguments, CancellationToken cancellationToken)
     {
@@ -183,13 +213,13 @@ internal sealed class VideoToAsciiCommand
 
     private PlaybackOptions ToPlaybackOptions(ParseResult arguments) => new()
     {
-        FilePath = arguments.GetRequiredValue(_file).FullName,
+        FilePath = VideoPathFrom(arguments),
         Strategy = arguments.GetRequiredValue(_strategy),
         Start = arguments.GetValue(_start),
         FrameRate = FrameRateFrom(arguments),
         Size = arguments.GetValue(_size),
         UseHardwareDecoding = UsesHardwareDecoding(arguments),
-        WithAudio = arguments.GetValue(_withAudio),
+        WithAudio = arguments.GetValue(_withAudio) && !arguments.GetValue(_withoutAudio),
         Volume = arguments.GetValue(_volume),
         Loop = arguments.GetValue(_loop),
         Buffer = TimeSpan.FromSeconds(arguments.GetValue(_buffer)),
@@ -198,7 +228,7 @@ internal sealed class VideoToAsciiCommand
 
     private ExportOptions ToExportOptions(ParseResult arguments, FileInfo output) => new()
     {
-        FilePath = arguments.GetRequiredValue(_file).FullName,
+        FilePath = VideoPathFrom(arguments),
         OutputPath = output.FullName,
         Strategy = arguments.GetRequiredValue(_strategy),
         Start = arguments.GetValue(_start),
@@ -206,6 +236,9 @@ internal sealed class VideoToAsciiCommand
         Size = arguments.GetValue(_size),
         UseHardwareDecoding = UsesHardwareDecoding(arguments),
     };
+
+    private string VideoPathFrom(ParseResult arguments) =>
+        (arguments.GetValue(_video) ?? arguments.GetRequiredValue(_file)).FullName;
 
     private FrameRate? FrameRateFrom(ParseResult arguments) =>
         arguments.GetValue(_framesPerSecond) is { } framesPerSecond ? FrameRate.FromFramesPerSecond(framesPerSecond) : null;
