@@ -22,6 +22,7 @@ internal sealed class AlsaAudioOutput : IAudioOutput
     private TimeSpan _measuredPlayed;
     private long _measuredAt;
     private volatile bool _hasEnded;
+    private volatile bool _hasFailed;
     private volatile bool _isDisposed;
 
     private AlsaAudioOutput(nint device, AudioSampleReader readSamples)
@@ -48,6 +49,8 @@ internal sealed class AlsaAudioOutput : IAudioOutput
     }
 
     public bool HasEnded => _hasEnded;
+
+    public bool HasFailed => _hasFailed;
 
     public void Play() => _playing.Set();
 
@@ -109,6 +112,7 @@ internal sealed class AlsaAudioOutput : IAudioOutput
             }
             else if (AlsaLibrary.Recover(_device, (int)frames, silent: 1) < 0)
             {
+                _hasFailed = true;
                 return false;
             }
         }

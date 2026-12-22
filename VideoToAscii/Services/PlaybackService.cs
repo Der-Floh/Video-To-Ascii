@@ -64,18 +64,11 @@ internal sealed class PlaybackService(
             statistics.AverageDelay,
             statistics.LongestDelay,
             statistics.AverageKibibytesPerFrame,
-            DescribeMissingSound(options, sound));
+            sound is null && options.WithAudio ? "The file has no sound." : sound?.Problem);
     }
 
     private AudioClockFactory? CreateSound(MediaInfo media, PlaybackOptions options, VolumeControl volume) =>
         options.WithAudio && audioStreams.Select(media.AudioStreams) is { } stream
             ? new AudioClockFactory(repository, audioOutputs, time, volume, media, stream)
             : null;
-
-    private static string? DescribeMissingSound(PlaybackOptions options, AudioClockFactory? sound) => sound switch
-    {
-        null when options.WithAudio => "The file has no sound.",
-        { HasSoundDevice: false } => "Played without sound because no sound device was found.",
-        _ => null,
-    };
 }

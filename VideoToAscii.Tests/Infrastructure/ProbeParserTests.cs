@@ -83,6 +83,14 @@ public sealed class ProbeParserTests
     }
 
     [Fact]
+    public void Explains_unreadable_probe_output()
+    {
+        var exception = Assert.Throws<VideoToAsciiException>(() => ProbeParser.Parse("clip.mp4", """{ "streams": [ """));
+
+        Assert.Equal("Could not understand what ffprobe reported about \"clip.mp4\".", exception.Message);
+    }
+
+    [Fact]
     public void Rejects_files_without_video()
     {
         var exception = Assert.Throws<VideoToAsciiException>(() =>

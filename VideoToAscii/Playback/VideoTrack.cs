@@ -33,6 +33,8 @@ internal sealed class VideoTrack : IDisposable
         _presenter = new FramePresenter(_frames, _display, statistics, start);
     }
 
+    public int ShownFrames => _statistics.ShownFrames;
+
     public int BufferedFrames => _frames.Count;
 
     public int BufferCapacity => _frames.Capacity;

@@ -8,6 +8,8 @@ internal sealed class FakeAudioOutput : IAudioOutput
 
     public bool HasEnded { get; set; }
 
+    public bool HasFailed { get; set; }
+
     public bool IsPlaying { get; private set; }
 
     public bool IsDisposed { get; private set; }

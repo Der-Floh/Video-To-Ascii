@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 
 using VideoToAscii.Infrastructure.FFmpeg;
 using VideoToAscii.Models;
@@ -11,10 +12,14 @@ internal sealed class FFmpegMediaRepository(FFmpegLocator locator) : IMediaRepos
 
     public async Task<MediaInfo> GetInfoAsync(string filePath, CancellationToken cancellationToken)
     {
-        var result = await Process.RunAndCaptureTextAsync(
-            locator.Find("ffprobe"),
-            FFmpegArguments.ForProbe(filePath),
-            cancellationToken);
+        var startInfo = new ProcessStartInfo(locator.Find("ffprobe"), FFmpegArguments.ForProbe(filePath))
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+        var result = await Process.RunAndCaptureTextAsync(startInfo, cancellationToken);
 
         if (result.ExitStatus.ExitCode != 0)
             throw new VideoToAsciiException($"Could not read \"{Path.GetFileName(filePath)}\": {ReasonFrom(result.StandardError)}");

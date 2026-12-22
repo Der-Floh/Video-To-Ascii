@@ -50,11 +50,24 @@ public sealed class ExportServiceTests : IClassFixture<FlashAndBeepClips>, IDisp
     [Fact]
     public async Task Refuses_to_overwrite_the_video_itself()
     {
-        var options = CreateOptions("ignored") with { OutputPath = _clips.Aligned };
+        await AssertRefusesToWriteTo(_clips.Aligned);
 
-        await Assert.ThrowsAsync<VideoToAsciiException>(() => _service.ExportAsync(options, _progress, CancellationToken));
+        if (OperatingSystem.IsWindows())
+            await AssertRefusesToWriteTo(_clips.Aligned.ToUpperInvariant());
+        else
+            await AssertRefusesToWriteTo(File.CreateSymbolicLink(_directory.GetPath("link.txt"), _clips.Aligned).FullName);
+    }
 
-        Assert.True(new FileInfo(_clips.Aligned).Length > 0);
+    [Fact]
+    public async Task Exports_videos_from_folders_with_international_names()
+    {
+        var folder = Directory.CreateDirectory(_directory.GetPath("电影集 – Übung"));
+        var video = Path.Combine(folder.FullName, "clip.mkv");
+        File.Copy(_clips.Silent, video);
+
+        var report = await _service.ExportAsync(CreateOptions("video.txt") with { FilePath = video }, _progress, CancellationToken);
+
+        Assert.InRange(report.FrameCount, 179, 181);
     }
 
     [Fact]
@@ -75,6 +88,15 @@ public sealed class ExportServiceTests : IClassFixture<FlashAndBeepClips>, IDisp
         var exception = await Assert.ThrowsAsync<VideoToAsciiException>(() => _service.ExportAsync(options, _progress, CancellationToken));
 
         Assert.Equal("The start position is after the end of the video (00:00:06).", exception.Message);
+    }
+
+    private async Task AssertRefusesToWriteTo(string outputPath)
+    {
+        var options = CreateOptions("ignored") with { OutputPath = outputPath };
+
+        await Assert.ThrowsAsync<VideoToAsciiException>(() => _service.ExportAsync(options, _progress, CancellationToken));
+
+        Assert.True(new FileInfo(_clips.Aligned).Length > 0);
     }
 
     private ExportOptions CreateOptions(string fileName) => new()

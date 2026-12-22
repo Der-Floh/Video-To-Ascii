@@ -12,6 +12,8 @@ internal sealed class FakeMediaRepository(Func<VideoRequest, IMediaStream> openV
 
     public List<FakeMediaStream> AudioStreams { get; } = [];
 
+    public Exception? AudioFailure { get; set; }
+
     public Task<MediaInfo> GetInfoAsync(string filePath, CancellationToken cancellationToken) => Task.FromResult(Media);
 
     public IMediaStream OpenRgbFrames(MediaInfo media, VideoRequest request)
@@ -22,7 +24,7 @@ internal sealed class FakeMediaRepository(Func<VideoRequest, IMediaStream> openV
 
     public IMediaStream OpenPcmSamples(MediaInfo media, AudioStreamInfo stream, TimeSpan start)
     {
-        var samples = new FakeMediaStream(byteCount: 100_000);
+        var samples = AudioFailure is null ? new FakeMediaStream(byteCount: 100_000) : new FakeMediaStream(byteCount: 0, failure: AudioFailure);
         AudioStreams.Add(samples);
         return samples;
     }

@@ -11,12 +11,17 @@ namespace VideoToAscii.Infrastructure.Audio;
 internal sealed class WinMmAudioOutput : IAudioOutput
 {
     private readonly WaveOut _device = new() { BufferMilliseconds = 50, NumberOfBuffers = 3 };
-    private readonly WrappingCounter _playedBytes = new();
+    private readonly PositionCounter _playedBytes = new();
     private volatile bool _hasEnded;
+    private volatile bool _hasFailed;
 
     private WinMmAudioOutput(AudioSampleReader readSamples)
     {
-        _device.PlaybackStopped += (_, _) => _hasEnded = true;
+        _device.PlaybackStopped += (_, stopped) =>
+        {
+            _hasFailed |= stopped.Exception is not null;
+            _hasEnded = true;
+        };
         _device.Init(new SampleProvider(readSamples));
     }
 
@@ -24,26 +29,33 @@ internal sealed class WinMmAudioOutput : IAudioOutput
     {
         get
         {
-            try
-            {
-                _playedBytes.Update(_device.GetPosition());
-            }
-            catch (MmException)
-            {
-                _hasEnded = true;
-            }
-
+            UseDevice(() => _playedBytes.Update((uint)_device.GetPosition()));
             return AudioFormat.DurationOf(_playedBytes.Total);
         }
     }
 
     public bool HasEnded => _hasEnded;
 
-    public void Play() => _device.Play();
+    public bool HasFailed => _hasFailed;
 
-    public void Pause() => _device.Pause();
+    public void Play() => UseDevice(_device.Play);
 
-    public void Dispose() => _device.Dispose();
+    public void Pause() => UseDevice(_device.Pause);
+
+    public void Dispose() => UseDevice(_device.Dispose);
+
+    private void UseDevice(Action use)
+    {
+        try
+        {
+            use();
+        }
+        catch (MmException)
+        {
+            _hasFailed = true;
+            _hasEnded = true;
+        }
+    }
 
     public sealed class Factory : IAudioOutputFactory
     {

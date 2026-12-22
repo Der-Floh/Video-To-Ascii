@@ -6,6 +6,8 @@ internal interface IAudioOutput : IDisposable
 
     bool HasEnded { get; }
 
+    bool HasFailed { get; }
+
     void Play();
 
     void Pause();

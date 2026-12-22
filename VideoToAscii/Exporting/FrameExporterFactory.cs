@@ -16,9 +16,9 @@ internal sealed class FrameExporterFactory : IFrameExporterFactory
         {
             ".json" => new JsonFrameExporter(output, format.Colors),
             ".cast" => new CastFrameExporter(output, format),
-            ".sh" => new ScriptExporter(output, ScriptTemplate.Shell(format.FrameRate), format.Colors),
-            ".ps1" => new ScriptExporter(output, ScriptTemplate.PowerShell(format.FrameRate), format.Colors),
-            ".bat" => new ScriptExporter(output, ScriptTemplate.Batch(format.FrameRate), format.Colors),
+            ".sh" => new ScriptExporter(output, ScriptTemplate.Shell(format), format.Colors),
+            ".ps1" => new ScriptExporter(output, ScriptTemplate.PowerShell(format), format.Colors),
+            ".bat" => new ScriptExporter(output, ScriptTemplate.Batch(format), format.Colors),
             _ => new TextFrameExporter(output, format.Colors),
         };
     }

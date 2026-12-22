@@ -15,7 +15,7 @@ internal sealed class ExportService(
 {
     public async Task<ExportReport> ExportAsync(ExportOptions options, IProgress<double> progress, CancellationToken cancellationToken)
     {
-        if (Path.GetFullPath(options.OutputPath) == Path.GetFullPath(options.FilePath))
+        if (IsSameFile(options.OutputPath, options.FilePath))
             throw new VideoToAsciiException("The output file must not be the video itself.");
 
         var media = await repository.GetInfoAsync(options.FilePath, cancellationToken);
@@ -30,6 +30,15 @@ internal sealed class ExportService(
         {
             throw new VideoToAsciiException($"Could not write the output file: {exception.Message}");
         }
+    }
+
+    private static bool IsSameFile(string first, string second)
+    {
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return ResolveLinks(first).Equals(ResolveLinks(second), comparison);
+
+        static string ResolveLinks(string path) =>
+            (File.Exists(path) ? File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName : null) ?? Path.GetFullPath(path);
     }
 
     private long Export(VideoSettings settings, ExportOptions options, IProgress<double> progress, CancellationToken cancellationToken)

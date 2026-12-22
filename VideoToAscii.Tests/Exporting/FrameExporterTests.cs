@@ -125,7 +125,7 @@ public sealed class FrameExporterTests : IDisposable
     [Theory]
     [InlineData("video.sh", "#!/usr/bin/env bash\n", "\n")]
     [InlineData("video.bat", "@echo off\r\n", "\r\n")]
-    [InlineData("video.ps1", "\uFEFF[Console]::OutputEncoding", "\r\n")]
+    [InlineData("video.ps1", "\uFEFF$reader = [IO.StreamReader]", "\r\n")]
     public void Scripts_start_correctly_and_use_the_line_endings_of_their_platform(string fileName, string expectedStart, string newLine)
     {
         var script = Encoding.UTF8.GetString(File.ReadAllBytes(Export(fileName, CreateFrame())));

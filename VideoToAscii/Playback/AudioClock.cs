@@ -3,14 +3,18 @@ using VideoToAscii.Repositories;
 
 namespace VideoToAscii.Playback;
 
-internal sealed class AudioClock(IMediaStream samples, IAudioOutput output, TimeProvider time, TimeSpan start) : IPlaybackClock
+internal sealed class AudioClock(IMediaStream samples, IAudioOutput output, TimeProvider time, TimeSpan start, Action soundStoppedResponding)
+    : IPlaybackClock
 {
+    public static readonly TimeSpan LongestStandstill = TimeSpan.FromSeconds(5);
+
     private static readonly TimeSpan LargestDeviation = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan SmoothingTime = TimeSpan.FromMilliseconds(300);
 
     private readonly TimeSpan _start = start;
     private TimeSpan _position = start;
     private long? _updatedAt;
+    private long? _standingStillSince;
     private bool _isRunning;
     private SystemClock? _clockAfterSound;
 
@@ -19,17 +23,18 @@ internal sealed class AudioClock(IMediaStream samples, IAudioOutput output, Time
         get
         {
             if (output.HasEnded)
-                _clockAfterSound ??= CreateClockAfterSound();
+                ContinueWithoutSound();
 
             return _clockAfterSound?.Position ?? FollowSound();
         }
     }
 
-    public bool HasSoundLeft => !output.HasEnded;
+    public bool HasSoundLeft => _clockAfterSound is null && !output.HasEnded;
 
     public void Resume()
     {
         _isRunning = true;
+        _standingStillSince = null;
         _clockAfterSound?.Resume();
 
         if (HasSoundLeft)
@@ -56,8 +61,18 @@ internal sealed class AudioClock(IMediaStream samples, IAudioOutput output, Time
             ? Estimate(audible, time.GetElapsedTime(updatedAt))
             : PickUpSound(audible);
 
-        _updatedAt = estimate is null ? null : time.GetTimestamp();
-        _position = estimate ?? _position;
+        if (estimate is { } position)
+        {
+            _position = position;
+            _updatedAt = time.GetTimestamp();
+            _standingStillSince = null;
+        }
+        else
+        {
+            _updatedAt = null;
+            GiveUpAfterLongStandstill();
+        }
+
         return _position;
     }
 
@@ -77,12 +92,30 @@ internal sealed class AudioClock(IMediaStream samples, IAudioOutput output, Time
             : predicted + (deviation * (elapsed / (elapsed + SmoothingTime)));
     }
 
-    private SystemClock CreateClockAfterSound()
+    private void GiveUpAfterLongStandstill()
     {
-        var clock = new SystemClock(time, _position);
-        if (_isRunning)
-            clock.Resume();
+        if (!_isRunning)
+            return;
 
-        return clock;
+        _standingStillSince ??= time.GetTimestamp();
+        if (time.GetElapsedTime(_standingStillSince.Value) < LongestStandstill)
+            return;
+
+        ContinueWithoutSound();
+        samples.Dispose();
+        soundStoppedResponding();
+    }
+
+    private void ContinueWithoutSound()
+    {
+        if (_clockAfterSound is not null)
+            return;
+
+        if (output.HasFailed)
+            soundStoppedResponding();
+
+        _clockAfterSound = new SystemClock(time, _position);
+        if (_isRunning)
+            _clockAfterSound.Resume();
     }
 }

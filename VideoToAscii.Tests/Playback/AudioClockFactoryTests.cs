@@ -24,7 +24,7 @@ public sealed class AudioClockFactoryTests
 
         Assert.IsType<SystemClock>(clock);
         Assert.Equal(TimeSpan.FromSeconds(4), clock.Position);
-        Assert.False(factory.HasSoundDevice);
+        Assert.Contains("no sound device", factory.Problem);
         Assert.True(_repository.AudioStreams.Single().IsDisposed);
     }
 
@@ -71,14 +71,30 @@ public sealed class AudioClockFactoryTests
     }
 
     [Fact]
-    public void Position_counter_survives_an_overflow()
+    public void Reports_sound_that_cannot_be_decoded_and_ends_it()
     {
-        var counter = new WrappingCounter();
+        var outputs = new FakeOutputs();
+        _repository.AudioFailure = new VideoToAsciiException("unknown codec");
+        var factory = CreateFactory(outputs);
+        using var clock = factory.CreateAt(TimeSpan.Zero);
 
-        foreach (var reading in new long[] { 100, uint.MaxValue - 50, 30 })
+        Assert.Equal(0, outputs.ReadSamples!(new byte[100]));
+        Assert.Contains("unknown codec", factory.Problem);
+    }
+
+    [Theory]
+    [InlineData(new uint[] { 1000, 5000 }, 5000)]
+    [InlineData(new uint[] { 100, 1_000_000_000, 2_500_000_000, 4_000_000_000, 32 }, 4_294_967_328)]
+    [InlineData(new uint[] { 90_000_000, 89_999_000, 90_002_000 }, 90_002_000)]
+    [InlineData(new uint[] { 90_000_000, 0, 5000 }, 90_005_000)]
+    public void Position_counter_copes_with_overflow_corrections_and_device_restarts(uint[] readings, long expectedTotal)
+    {
+        var counter = new PositionCounter();
+
+        foreach (var reading in readings)
             counter.Update(reading);
 
-        Assert.InRange(counter.Total, uint.MaxValue - 50L, uint.MaxValue + 31L);
+        Assert.Equal(expectedTotal, counter.Total);
     }
 
     private AudioClockFactory CreateFactory(FakeOutputs outputs, VolumeControl? volume = null) =>

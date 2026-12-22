@@ -201,6 +201,16 @@ public sealed class PlaybackSessionTests
     }
 
     [Fact]
+    public void Looping_ends_if_there_is_nothing_to_show()
+    {
+        var decoder = Decode(frameCount: 0, _ => FastDecoding);
+
+        Play(decoder, loopTo: TimeSpan.Zero);
+
+        Assert.InRange(decoder.Openings.Count, 1, 2);
+    }
+
+    [Fact]
     public void Volume_keys_reach_the_volume_control()
     {
         OnceAfterFrames(5, () => _input.Press(new ChangeVolumeBy(5), new ChangeVolumeBy(5), new ToggleMute()));

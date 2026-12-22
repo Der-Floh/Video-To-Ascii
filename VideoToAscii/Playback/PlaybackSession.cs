@@ -5,6 +5,8 @@ internal sealed class PlaybackSession(
 {
     private static readonly TimeSpan LongestWait = TimeSpan.FromMilliseconds(10);
 
+    private int? _shownFramesAtLastLoop;
+
     private bool HasFinished => video.HasFinishedAt(playhead.Position) && !playhead.HasSoundLeft;
 
     public void Run(CancellationToken cancellationToken)
@@ -17,9 +19,7 @@ internal sealed class PlaybackSession(
 
             if (video.HasShownPosition && controls.TakeSeekTarget() is { } seekTarget)
                 MoveTo(seekTarget);
-            else if (HasFinished && loopTo is { } loopStart)
-                MoveTo(loopStart);
-            else if (HasFinished)
+            else if (HasFinished && !TryLoop())
                 return;
 
             video.FollowTerminalSize(playhead.Position);
@@ -28,6 +28,17 @@ internal sealed class PlaybackSession(
             statisticsLine?.Update(video.BufferedFrames, video.BufferCapacity);
             WaitForNextStep();
         }
+    }
+
+    private bool TryLoop()
+    {
+        var hasShownNothingSinceLastLoop = _shownFramesAtLastLoop == video.ShownFrames;
+        if (loopTo is not { } loopStart || hasShownNothingSinceLastLoop)
+            return false;
+
+        _shownFramesAtLastLoop = video.ShownFrames;
+        MoveTo(loopStart);
+        return true;
     }
 
     private void MoveTo(TimeSpan position)

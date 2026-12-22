@@ -15,7 +15,9 @@ public sealed class AudioClockTests
     private readonly FakeMediaStream _samples = new(byteCount: 0);
     private readonly AudioClock _clock;
 
-    public AudioClockTests() => _clock = new AudioClock(_samples, _output, _time, Start);
+    private int _reportedProblems;
+
+    public AudioClockTests() => _clock = new AudioClock(_samples, _output, _time, Start, () => _reportedProblems++);
 
     [Fact]
     public void Waits_until_the_device_really_plays()
@@ -85,6 +87,52 @@ public sealed class AudioClockTests
 
         Advance(TimeSpan.FromMilliseconds(100), isAudible: true);
 
+        Assert.InRange((_clock.Position - Start - _output.Played).TotalMilliseconds, -1, 1);
+    }
+
+    [Fact]
+    public void Continues_without_sound_if_the_device_stops_responding()
+    {
+        _clock.Resume();
+        Advance(TimeSpan.FromSeconds(1), isAudible: true);
+        var beforeFailure = _clock.Position;
+
+        Advance(AudioClock.LongestStandstill + TimeSpan.FromSeconds(3), isAudible: false);
+
+        Assert.InRange((_clock.Position - beforeFailure).TotalSeconds, 2.8, 3.1);
+        Assert.False(_clock.HasSoundLeft);
+        Assert.True(_samples.IsDisposed);
+        Assert.Equal(1, _reportedProblems);
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public void Only_reports_sound_that_ended_because_of_a_failure(bool hasFailed, int expectedProblems)
+    {
+        _clock.Resume();
+        Advance(TimeSpan.FromSeconds(1), isAudible: true);
+
+        _output.HasFailed = hasFailed;
+        _output.HasEnded = true;
+        Advance(TimeSpan.FromSeconds(1), isAudible: false);
+
+        Assert.Equal(expectedProblems, _reportedProblems);
+    }
+
+    [Fact]
+    public void Does_not_mistake_a_long_pause_for_a_failed_device()
+    {
+        _clock.Resume();
+        Advance(TimeSpan.FromSeconds(1), isAudible: true);
+
+        _clock.Pause();
+        Advance(TimeSpan.FromMinutes(5), isAudible: false);
+        _clock.Resume();
+        Advance(TimeSpan.FromSeconds(1), isAudible: true);
+
+        Assert.True(_clock.HasSoundLeft);
+        Assert.Equal(0, _reportedProblems);
         Assert.InRange((_clock.Position - Start - _output.Played).TotalMilliseconds, -1, 1);
     }
 

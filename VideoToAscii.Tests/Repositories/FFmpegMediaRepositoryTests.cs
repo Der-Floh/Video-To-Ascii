@@ -121,6 +121,34 @@ public sealed class FFmpegMediaRepositoryTests(FlashAndBeepClips clips) : IClass
         }));
     }
 
+    [Fact]
+    public async Task Disposing_really_ends_ffmpeg()
+    {
+        using var directory = new TemporaryDirectory();
+        var clip = directory.GetPath("clip.mkv");
+        File.Copy(clips.Aligned, clip);
+        var media = await _repository.GetInfoAsync(clip, CancellationToken);
+
+        var frames = _repository.OpenRgbFrames(media, new VideoRequest(new PixelSize(1920, 1080), FrameRate, TimeSpan.Zero, false));
+        frames.Read(new byte[1000]);
+        frames.Dispose();
+
+        Assert.True(SpinWait.SpinUntil(() => CanDelete(clip), TimeSpan.FromSeconds(5)), "ffmpeg still has the file open");
+    }
+
+    private static bool CanDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private static void ReadToEnd(IMediaStream stream)
     {
         var buffer = new byte[1 << 16];

@@ -9,7 +9,7 @@ internal static class ProbeParser
 {
     public static MediaInfo Parse(string filePath, string json)
     {
-        var probe = JsonSerializer.Deserialize(json, ProbeJsonContext.Default.ProbeResult);
+        var probe = Deserialize(filePath, json);
         var streams = probe?.Streams ?? [];
         var video = streams.FirstOrDefault(stream => stream is { CodecType: "video", Disposition: not { AttachedPic: 1 } })
             ?? throw new VideoToAsciiException($"\"{Path.GetFileName(filePath)}\" contains no video.");
@@ -22,6 +22,18 @@ internal static class ProbeParser
             ParseSeconds(probe?.Format?.Duration),
             new VideoStreamInfo(video.Index, ParseSeconds(video.StartTime) ?? startTime, AspectRatioOf(video), FrameRateOf(video)),
             [.. streams.Where(stream => stream.CodecType == "audio").Select(ToAudioStream)]);
+    }
+
+    private static ProbeResult? Deserialize(string filePath, string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(json, ProbeJsonContext.Default.ProbeResult);
+        }
+        catch (JsonException)
+        {
+            throw new VideoToAsciiException($"Could not understand what ffprobe reported about \"{Path.GetFileName(filePath)}\".");
+        }
     }
 
     private static AudioStreamInfo ToAudioStream(ProbeStream stream) =>

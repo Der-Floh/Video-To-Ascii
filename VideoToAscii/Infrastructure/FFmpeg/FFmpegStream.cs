@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 
 using Microsoft.Win32.SafeHandles;
@@ -72,11 +73,29 @@ internal sealed class FFmpegStream : IMediaStream
             return;
 
         _isDisposed = true;
-        _process.Kill();
+        KillWithChildren();
         _output.Dispose();
 
         lock (_processGate)
             _process.Dispose();
+    }
+
+    private void KillWithChildren()
+    {
+        // The ffmpeg.exe that Chocolatey installs only launches the real ffmpeg, which would keep running.
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                using var launcher = Process.GetProcessById(_process.ProcessId);
+                launcher.Kill(entireProcessTree: true);
+            }
+            catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or Win32Exception or AggregateException)
+            {
+            }
+        }
+
+        _process.Kill();
     }
 
     private void ThrowIfFailed()
