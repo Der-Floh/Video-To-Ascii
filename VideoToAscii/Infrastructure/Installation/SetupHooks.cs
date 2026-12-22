@@ -1,23 +1,31 @@
 using System.Runtime.Versioning;
 
-using Velopack;
-
 namespace VideoToAscii.Infrastructure.Installation;
 
-[SupportedOSPlatform("windows")]
-internal static class SetupHooks
+internal sealed class SetupHooks(UserPathRegistration userPath, bool isFirstStart)
 {
-    public static bool WasStartedBySetup()
+    [SupportedOSPlatform("windows")]
+    public static SetupHooks ForCurrentProgram() => new(
+        new UserPathRegistration(new RegistryUserPathStore(), AppContext.BaseDirectory),
+        isFirstStart: Environment.GetEnvironmentVariable("VELOPACK_FIRSTRUN") is not null);
+
+    public bool TryHandle(string[] args)
     {
-        var userPath = new UserPathRegistration(new RegistryUserPathStore(), AppContext.BaseDirectory);
-        var isFirstStartAfterSetup = false;
+        switch (args)
+        {
+            case ["--veloapp-install", _]:
+                userPath.Register();
+                return true;
 
-        VelopackApp.Build()
-            .OnAfterInstallFastCallback(_ => userPath.Register())
-            .OnBeforeUninstallFastCallback(_ => userPath.Unregister())
-            .OnFirstRun(_ => isFirstStartAfterSetup = true)
-            .Run();
+            case ["--veloapp-uninstall", _]:
+                userPath.Unregister();
+                return true;
 
-        return isFirstStartAfterSetup;
+            case ["--veloapp-updated" or "--veloapp-obsolete", _]:
+                return true;
+
+            default:
+                return isFirstStart;
+        }
     }
 }

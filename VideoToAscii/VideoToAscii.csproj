@@ -14,7 +14,11 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageReference Include="NAudio.WinMM" Version="3.4.0" />
     <PackageReference Include="System.CommandLine" Version="3.0.1" />
-    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Only tells the release pipeline which version of the packer to use. Calling the library would double the size of the program. -->
+    <PackageReference Include="Velopack" Version="1.2.161" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>

@@ -91,26 +91,15 @@ jobs:
         run: |
           app="$PUBLISH_DIR/VideoToAscii"
           if [ "$RUNNER_OS" = Windows ]; then app="$app.exe"; fi
-          test "$("$app" --version | tr -d '\r')" = "$PREVIEW_VERSION"
-          test "$(wc -c < "$app")" -lt 5242880
+          "$app" --version | tee /dev/stderr | tr -d '\r' | grep -Fxq "$PREVIEW_VERSION"
+          size="$(wc -c < "$app")"
+          echo "$size bytes"
+          test "$size" -lt 5242880
           cd "$RUNNER_TEMP"
           ffmpeg -v error -f lavfi -i testsrc2=s=320x180:r=30:d=2 -f lavfi -i sine=d=2 -shortest clip.mp4
           for extension in txt json bat ps1 sh cast; do
             "$app" clip.mp4 -o "clip.$extension" --size 80x25
           done
-
-      - name: Check the PATH entry
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          PUBLISH_DIR: ${{ steps.publish.outputs.dir }}
-        run: |
-          function Test-PathEntry { [Environment]::GetEnvironmentVariable('Path', 'User') -split ';' -contains $env:PUBLISH_DIR }
-          $app = Join-Path $env:PUBLISH_DIR 'VideoToAscii.exe'
-          & $app --veloapp-install $env:PREVIEW_VERSION
-          if (-not (Test-PathEntry)) { throw 'Installing does not add the program to PATH.' }
-          & $app --veloapp-uninstall $env:PREVIEW_VERSION
-          if (Test-PathEntry) { throw 'Uninstalling does not remove the program from PATH.' }
 
       - name: Pack
         id: pack
@@ -135,6 +124,21 @@ jobs:
           setup-path: ${{ steps.pack.outputs.setup-path }}
           package-name: ${{ env.PACKAGE_NAME }}
           version: ${{ env.PREVIEW_VERSION }}
+
+      - name: Check the PATH entry
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          SETUP_PATH: ${{ steps.pack.outputs.setup-path }}
+        run: |
+          $installDir = Join-Path $env:LOCALAPPDATA $env:PACKAGE_NAME
+          function Test-PathEntry { [Environment]::GetEnvironmentVariable('Path', 'User') -split ';' -contains "$installDir\current" }
+
+          Start-Process $env:SETUP_PATH -ArgumentList '--silent' -Wait
+          if (-not (Test-PathEntry)) { throw 'The setup does not add the program to PATH.' }
+
+          Start-Process "$installDir\Update.exe" -ArgumentList '--uninstall', '--silent' -Wait
+          if (Test-PathEntry) { throw 'Uninstalling does not remove the program from PATH.' }
 
       - name: Keep the build
         uses: actions/upload-artifact@v7
