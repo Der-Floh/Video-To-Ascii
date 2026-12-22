@@ -5,38 +5,66 @@ on:
     branches: ['**']
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  PROJECT: VideoToAscii/VideoToAscii.csproj
+  PACKAGE_NAME: videotoascii
+  PREVIEW_VERSION: 0.0.1
+
 jobs:
-  build:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+  ci:
+    uses: Der-Floh/Der-Floh/.github/workflows/app-ci.yml@v1
+    with:
+      projects: >-
+        [
+        {"name": "cli", "project": "VideoToAscii/VideoToAscii.csproj", "wasm": false}
+        ]
+      dotnet-version: 11.0.x
+      publish-project: VideoToAscii/VideoToAscii.csproj
+      publish-profile: release
+      author: Der_Floh
+      package-name: videotoascii
+      splash-image: VideoToAscii/Resources/icon-x256.png
+      runtimes: '["win-x64", "win-arm64"]'
+      shortcuts: None
+      plain-portable: true
+
+  test:
+    name: Test ${{ matrix.runtime }}
+    runs-on: ${{ matrix.os }}
+
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            runtime: win-x64
-          - os: windows-11-arm
-            runtime: win-arm64
-          - os: ubuntu-22.04
-            runtime: linux-x64
-          - os: ubuntu-22.04-arm
-            runtime: linux-arm64
-    runs-on: ${{ matrix.os }}
-
-    defaults:
-      run:
-        shell: bash
+          - runtime: win-x64
+            os: windows-latest
+          - runtime: win-arm64
+            os: windows-11-arm
+          - runtime: linux-x64
+            os: ubuntu-22.04
+          - runtime: linux-arm64
+            os: ubuntu-22.04-arm
 
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v6
+      - name: Setup .NET
+        uses: Der-Floh/Der-Floh/.github/actions/setup-dotnet@v1
         with:
-          global-json-file: global.json
+          dotnet-version: 11.0.x
 
       - name: Install FFmpeg
+        shell: bash
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
             choco install ffmpeg -y --no-progress
@@ -45,26 +73,80 @@ jobs:
           fi
 
       - name: Test
-        run: dotnet test --solution VideoToAscii.slnx
+        run: dotnet test --solution VideoToAscii.slnx -c Release
 
       - name: Publish
-        run: dotnet publish VideoToAscii/VideoToAscii.csproj -c Release -r ${{ matrix.runtime }} -o publish
+        id: publish
+        uses: Der-Floh/Der-Floh/.github/actions/dotnet-publish@v1
+        with:
+          project-path: ${{ env.PROJECT }}
+          runtime: ${{ matrix.runtime }}
+          version: ${{ env.PREVIEW_VERSION }}
+          publish-profile: release
 
       - name: Check the executable
+        shell: bash
+        env:
+          PUBLISH_DIR: ${{ steps.publish.outputs.dir }}
         run: |
-          cd publish
-          ls -l
+          app="$PUBLISH_DIR/VideoToAscii"
+          if [ "$RUNNER_OS" = Windows ]; then app="$app.exe"; fi
+          test "$("$app" --version | tr -d '\r')" = "$PREVIEW_VERSION"
+          test "$(wc -c < "$app")" -lt 5242880
+          cd "$RUNNER_TEMP"
           ffmpeg -v error -f lavfi -i testsrc2=s=320x180:r=30:d=2 -f lavfi -i sine=d=2 -shortest clip.mp4
-          ./VideoToAscii --version
           for extension in txt json bat ps1 sh cast; do
-            ./VideoToAscii clip.mp4 -o "clip.$extension" --size 80x25
+            "$app" clip.mp4 -o "clip.$extension" --size 80x25
           done
-          test "$(wc -c < "$(ls VideoToAscii.exe VideoToAscii 2>/dev/null | head -1)")" -lt 5242880
 
-      - uses: actions/upload-artifact@v7
+      - name: Check the PATH entry
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          PUBLISH_DIR: ${{ steps.publish.outputs.dir }}
+        run: |
+          function Test-PathEntry { [Environment]::GetEnvironmentVariable('Path', 'User') -split ';' -contains $env:PUBLISH_DIR }
+          $app = Join-Path $env:PUBLISH_DIR 'VideoToAscii.exe'
+          & $app --veloapp-install $env:PREVIEW_VERSION
+          if (-not (Test-PathEntry)) { throw 'Installing does not add the program to PATH.' }
+          & $app --veloapp-uninstall $env:PREVIEW_VERSION
+          if (Test-PathEntry) { throw 'Uninstalling does not remove the program from PATH.' }
+
+      - name: Pack
+        id: pack
+        if: runner.os == 'Windows'
+        uses: Der-Floh/Der-Floh/.github/actions/velopack-pack@v1
         with:
-          name: VideoToAscii-${{ matrix.runtime }}
-          path: |
-            publish/VideoToAscii*
-            !publish/*.dbg
-            !publish/*.pdb
+          project-path: ${{ env.PROJECT }}
+          publish-dir: ${{ steps.publish.outputs.dir }}
+          runtime: ${{ matrix.runtime }}
+          version: ${{ env.PREVIEW_VERSION }}
+          author: Der_Floh
+          package-name: ${{ env.PACKAGE_NAME }}
+          splash-image: VideoToAscii/Resources/icon-x256.png
+          shortcuts: None
+          portable: false
+          output-dir: artifacts
+
+      - name: Verify installer
+        if: runner.os == 'Windows'
+        uses: Der-Floh/Der-Floh/.github/actions/verify-velopack@v1
+        with:
+          setup-path: ${{ steps.pack.outputs.setup-path }}
+          package-name: ${{ env.PACKAGE_NAME }}
+          version: ${{ env.PREVIEW_VERSION }}
+
+      - name: Keep the build
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PACKAGE_NAME }}-${{ matrix.runtime }}
+          path: ${{ steps.publish.outputs.dir }}
+          if-no-files-found: error
+          retention-days: 14
+
+  automerge:
+    needs: [ci, test]
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: Der-Floh/Der-Floh/.github/workflows/dependabot-automerge.yml@v1

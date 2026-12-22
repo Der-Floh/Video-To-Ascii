@@ -31,39 +31,27 @@ Thanks to [Joel Ibaceta/video-to-ascii](https://github.com/joelibaceta/video-to-
 
 ## Installation
 
-[![Chocolatey](https://img.shields.io/badge/chocolatey-under_moderation-80B5E3)](https://community.chocolatey.org/packages/videotoascii)
-[![Scoop](https://img.shields.io/badge/scoop-available-4CA146)](https://github.com/Der-Floh/scoop-bucket?tab=readme-ov-file#available-apps)
 [![WinGet](https://img.shields.io/badge/winget-available-0063B1)](https://winget.run/search?query=videotoascii)
-
-### <img src="https://upload.wikimedia.org/wikipedia/commons/4/48/Chocolatey_icon.svg" height="16"> Chocolatey
-
-Install Chocolatey and open a terminal:
-```bash
-choco install videotoascii
-```
-
-### <img src="https://avatars.githubusercontent.com/u/16618068" height="16"> Scoop
-
-Install Scoop and add my Scoop bucket:
-```bash
-scoop bucket add der_floh https://github.com/der-floh/scoop-bucket
-```
-
-Then install the tool:
-```bash
-scoop install videotoascii
-```
 
 ### <img src="https://raw.githubusercontent.com/microsoft/winget-cli/master/.github/images/WindowsPackageManager_Assets/ICO/PNG/_64.png" height="16"> WinGet
 
-Install WinGet and run in a terminal:
 ```bash
 winget install videotoascii
 ```
 
+This installs FFmpeg as well.
+
 ### Releases
 
-Download the latest [Release](https://github.com/Der-Floh/Video-To-Ascii/releases/latest) for Windows or Linux (x64 or ARM64), unpack it and run it. FFmpeg has to be installed separately.
+The [latest release](https://github.com/Der-Floh/Video-To-Ascii/releases/latest) has these files for x64, and the same ones for ARM64:
+
+| File | Use |
+|---|---|
+| `videotoascii-win-x64-Setup.exe` | Installs the tool for your Windows user, without administrator rights. Afterwards, `videotoascii` works in every new terminal. |
+| `videotoascii-win-x64-Portable.zip` | Runs on Windows without installing anything. Unpack it anywhere. |
+| `videotoascii-linux-x64.tar.gz` | Runs on Linux. Unpack it and start `videotoascii`. |
+
+FFmpeg has to be installed separately, for example with `winget install Gyan.FFmpeg` or `sudo apt install ffmpeg`.
 
 ## Usage
 
@@ -93,7 +81,7 @@ Options:
 
 ### Open videos from the Windows Explorer
 
-Right-click a video, choose **Open with** > **Choose another app** and select `VideoToAscii.exe`. The video plays in its own window, which closes at the end. Dropping a video onto `VideoToAscii.exe` works too.
+Right-click a video, choose **Open with** > **Choose another app** and select `VideoToAscii.exe`. The video plays in its own window, which closes at the end. Dropping a video onto `VideoToAscii.exe` works too. If you used the setup, the program is in `%LocalAppData%\videotoascii\current`.
 
 ### Keys
 
