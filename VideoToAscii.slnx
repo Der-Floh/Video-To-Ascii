@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="VideoToAscii/VideoToAscii.csproj" />
+  <Project Path="VideoToAscii.Tests/VideoToAscii.Tests.csproj" />
+</Solution>
