@@ -1,8 +1,10 @@
+using VideoToAscii.Rendering;
+
 namespace VideoToAscii.Playback;
 
 internal sealed class AdaptiveTolerance(TimeSpan frameDuration)
 {
-    public const int Minimum = 4;
+    public const int Minimum = ColorTolerance.Unnoticeable;
     public const int Maximum = 32;
 
     private const double Smoothing = 0.2;

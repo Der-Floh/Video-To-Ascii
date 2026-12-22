@@ -4,5 +4,5 @@ namespace VideoToAscii.Services;
 
 internal interface IExportService
 {
-    Task ExportAsync(ExportOptions options, CancellationToken cancellationToken);
+    Task<ExportReport> ExportAsync(ExportOptions options, IProgress<double> progress, CancellationToken cancellationToken);
 }

@@ -1,8 +1,6 @@
 namespace VideoToAscii.Models;
 
-internal sealed record ExportOptions
+internal sealed record ExportOptions : MediaOptions
 {
-    public required string FilePath { get; init; }
     public required string OutputPath { get; init; }
-    public required string Strategy { get; init; }
 }

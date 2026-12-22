@@ -31,7 +31,9 @@ internal sealed class AudioClock(IMediaStream samples, IAudioOutput output, Time
     {
         _isRunning = true;
         _clockAfterSound?.Resume();
-        output.Play();
+
+        if (HasSoundLeft)
+            output.Play();
     }
 
     public void Pause()

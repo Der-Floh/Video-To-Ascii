@@ -1,9 +1,8 @@
 using VideoToAscii.Models;
-using VideoToAscii.Playback;
 using VideoToAscii.Rendering;
 using VideoToAscii.Tests.Support;
 
-namespace VideoToAscii.Tests.Playback;
+namespace VideoToAscii.Tests.Rendering;
 
 public sealed class AnsiFrameEncoderTests
 {

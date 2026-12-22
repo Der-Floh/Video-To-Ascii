@@ -75,10 +75,15 @@ public sealed class VideoToAsciiCommandTests : IDisposable
     {
         var target = _directory.GetPath("result.json");
 
-        await InvokeAsync("-f", _video, alias, target);
+        Assert.Equal(ExitCodes.Success, await InvokeAsync("-f", _video, alias, target, "--size", "80x25", "--start", "5"));
 
-        Assert.Equal(target, _export.ReceivedOptions?.OutputPath);
+        Assert.NotNull(_export.ReceivedOptions);
+        Assert.Equal(target, _export.ReceivedOptions.OutputPath);
+        Assert.Equal(new CellSize(80, 25), _export.ReceivedOptions.Size);
+        Assert.Equal(TimeSpan.FromSeconds(5), _export.ReceivedOptions.Start);
         Assert.Null(_playback.ReceivedOptions);
+        Assert.Equal($"Exported 300 frames to {target} (3.0 MiB){Environment.NewLine}", _output.ToString());
+        Assert.Contains("|██████████░░░░░░░░░░| 50.0%", _error.ToString());
     }
 
     [Theory]

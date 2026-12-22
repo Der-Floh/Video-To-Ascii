@@ -10,8 +10,8 @@ namespace VideoToAscii.Services;
 
 internal sealed class PlaybackService(
     IMediaRepository repository,
+    VideoSettingsFactory videoSettings,
     IFrameSourceFactory frameSources,
-    FrameRendererCatalog renderers,
     AudioStreamSelector audioStreams,
     IAudioOutputFactory audioOutputs,
     IPlayerInput input,
@@ -19,40 +19,42 @@ internal sealed class PlaybackService(
     IFrameTimer timer,
     TimeProvider time) : IPlaybackService
 {
-    private static readonly FrameRate HighestDefaultFrameRate = new(60, 1);
-
     public async Task<PlaybackReport> PlayAsync(PlaybackOptions options, CancellationToken cancellationToken)
     {
         if (!terminal.IsInteractive)
             throw new VideoToAsciiException("Playback needs a terminal. Use --output to write to a file instead.");
 
         var media = await repository.GetInfoAsync(options.FilePath, cancellationToken);
-        if (options.Start >= media.Duration)
-            throw new VideoToAsciiException($"The start position is after the end of the video ({media.Duration:hh\\:mm\\:ss}).");
+        var settings = videoSettings.Create(media, options) with
+        {
+            Buffer = options.Buffer,
+            MaximumSize = options.Size,
+            ReservedRows = options.ShowStatistics ? StatisticsLine.Height : 0,
+        };
 
         var report = await Task.Factory.StartNew(
-            () => Play(media, options, cancellationToken), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            () => Play(settings, options, cancellationToken), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
         cancellationToken.ThrowIfCancellationRequested();
         return report;
     }
 
-    private PlaybackReport Play(MediaInfo media, PlaybackOptions options, CancellationToken cancellationToken)
+    private PlaybackReport Play(VideoSettings settings, PlaybackOptions options, CancellationToken cancellationToken)
     {
         var statistics = new PlaybackStatistics();
         var statisticsLine = options.ShowStatistics ? new StatisticsLine(terminal, time, statistics) : null;
         var volume = new VolumeControl(options.Volume);
-        var sound = CreateSound(media, options, volume);
+        var sound = CreateSound(settings.Media, options, volume);
         IPlaybackClockFactory clocks = sound is null ? new SystemClockFactory(time) : sound;
         TimeSpan? loopTo = options.Loop ? options.Start : null;
 
         input.StartListening();
 
         using (terminal.EnterFullScreen())
-        using (var video = new VideoTrack(frameSources, terminal, time, CreateVideoSettings(media, options), statistics, options.Start))
+        using (var video = new VideoTrack(frameSources, terminal, time, settings, statistics, options.Start))
         using (var playhead = new Playhead(clocks, options.Start))
         {
-            var controls = new PlayerControls(input, playhead, volume, media.Duration);
+            var controls = new PlayerControls(input, playhead, volume, settings.Media.Duration);
             new PlaybackSession(video, playhead, controls, timer, statisticsLine, loopTo).Run(cancellationToken);
         }
 
@@ -69,15 +71,6 @@ internal sealed class PlaybackService(
         options.WithAudio && audioStreams.Select(media.AudioStreams) is { } stream
             ? new AudioClockFactory(repository, audioOutputs, time, volume, media, stream)
             : null;
-
-    private VideoSettings CreateVideoSettings(MediaInfo media, PlaybackOptions options) => new(
-        media,
-        renderers.Get(options.Strategy),
-        options.FrameRate ?? FrameRate.Min(media.Video.FrameRate, HighestDefaultFrameRate),
-        options.Buffer,
-        options.Size,
-        options.ShowStatistics ? StatisticsLine.Height : 0,
-        options.UseHardwareDecoding);
 
     private static string? DescribeMissingSound(PlaybackOptions options, AudioClockFactory? sound) => sound switch
     {

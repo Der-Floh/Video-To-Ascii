@@ -1,17 +1,15 @@
 using VideoToAscii.Models;
-using VideoToAscii.Rendering;
 
-namespace VideoToAscii.Playback;
+namespace VideoToAscii.Rendering;
 
-internal sealed record VideoSettings(
-    MediaInfo Media,
-    IFrameRenderer Renderer,
-    FrameRate FrameRate,
-    TimeSpan Buffer,
-    CellSize? MaximumSize,
-    int ReservedRows,
-    bool UseHardwareDecoding)
+internal sealed record VideoSettings(MediaInfo Media, IFrameRenderer Renderer, FrameRate FrameRate, bool UseHardwareDecoding)
 {
+    public TimeSpan Buffer { get; init; } = TimeSpan.FromSeconds(1);
+
+    public CellSize? MaximumSize { get; init; }
+
+    public int ReservedRows { get; init; }
+
     public int BufferedFrames => Math.Max(2, (int)Math.Ceiling(Buffer / FrameRate.FrameDuration));
 
     public FrameLayout LayoutFor(CellSize terminalSize)

@@ -20,9 +20,10 @@ internal sealed class FakeExportService : IExportService
 {
     public ExportOptions? ReceivedOptions { get; private set; }
 
-    public Task ExportAsync(ExportOptions options, CancellationToken cancellationToken)
+    public Task<ExportReport> ExportAsync(ExportOptions options, IProgress<double> progress, CancellationToken cancellationToken)
     {
         ReceivedOptions = options;
-        return Task.CompletedTask;
+        progress.Report(0.5);
+        return Task.FromResult(new ExportReport(options.OutputPath, FrameCount: 300, ByteCount: 3 * 1024 * 1024));
     }
 }

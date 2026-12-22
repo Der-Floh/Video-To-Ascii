@@ -9,8 +9,8 @@ namespace VideoToAscii.Tests.Playback;
 
 public sealed class PlaybackSessionTests
 {
-    private static readonly VideoSettings Settings = new(
-        FakeMediaRepository.Media, new FilledAsciiRenderer(), new FrameRate(10, 1), TimeSpan.FromSeconds(1), MaximumSize: null, ReservedRows: 0, UseHardwareDecoding: false);
+    private static readonly VideoSettings Settings =
+        new(FakeMediaRepository.Media, new FilledAsciiRenderer(), new FrameRate(10, 1), UseHardwareDecoding: false);
 
     private static readonly TimeSpan FastDecoding = TimeSpan.FromMilliseconds(5);
 

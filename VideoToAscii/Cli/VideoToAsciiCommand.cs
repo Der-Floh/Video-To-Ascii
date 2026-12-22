@@ -42,7 +42,7 @@ internal sealed class VideoToAsciiCommand
 
     private readonly Option<FileInfo?> _output = new("--output", "-o", "--out")
     {
-        Description = "Output file to export",
+        Description = "Export to a file: .txt, .json, .bat, .ps1, .sh or .cast",
         HelpName = "path",
     };
 
@@ -140,7 +140,7 @@ internal sealed class VideoToAsciiCommand
         try
         {
             if (arguments.GetValue(_output) is { } output)
-                await _export.ExportAsync(ToExportOptions(arguments, output), cancellationToken);
+                await ExportAsync(arguments, output, cancellationToken);
             else
                 await PlayAsync(arguments, cancellationToken);
 
@@ -169,18 +169,30 @@ internal sealed class VideoToAsciiCommand
             await arguments.InvocationConfiguration.Output.WriteLineAsync(report.ToString());
     }
 
+    private async Task ExportAsync(ParseResult arguments, FileInfo output, CancellationToken cancellationToken)
+    {
+        var error = arguments.InvocationConfiguration.Error;
+        var isLogFile = error == Console.Error && Console.IsErrorRedirected;
+
+        ExportReport report;
+        using (var progress = new ProgressBar(isLogFile ? TextWriter.Null : error, TimeProvider.System))
+            report = await _export.ExportAsync(ToExportOptions(arguments, output), progress, cancellationToken);
+
+        await arguments.InvocationConfiguration.Output.WriteLineAsync(report.ToString());
+    }
+
     private PlaybackOptions ToPlaybackOptions(ParseResult arguments) => new()
     {
         FilePath = arguments.GetRequiredValue(_file).FullName,
         Strategy = arguments.GetRequiredValue(_strategy),
-        WithAudio = arguments.GetValue(_withAudio),
-        FrameRate = arguments.GetValue(_framesPerSecond) is { } framesPerSecond ? FrameRate.FromFramesPerSecond(framesPerSecond) : null,
-        Size = arguments.GetValue(_size),
-        Buffer = TimeSpan.FromSeconds(arguments.GetValue(_buffer)),
-        UseHardwareDecoding = !NoAcceleration.Equals(arguments.GetValue(_hardwareAcceleration), StringComparison.OrdinalIgnoreCase),
-        Volume = arguments.GetValue(_volume),
         Start = arguments.GetValue(_start),
+        FrameRate = FrameRateFrom(arguments),
+        Size = arguments.GetValue(_size),
+        UseHardwareDecoding = UsesHardwareDecoding(arguments),
+        WithAudio = arguments.GetValue(_withAudio),
+        Volume = arguments.GetValue(_volume),
         Loop = arguments.GetValue(_loop),
+        Buffer = TimeSpan.FromSeconds(arguments.GetValue(_buffer)),
         ShowStatistics = arguments.GetValue(_statistics),
     };
 
@@ -189,5 +201,15 @@ internal sealed class VideoToAsciiCommand
         FilePath = arguments.GetRequiredValue(_file).FullName,
         OutputPath = output.FullName,
         Strategy = arguments.GetRequiredValue(_strategy),
+        Start = arguments.GetValue(_start),
+        FrameRate = FrameRateFrom(arguments),
+        Size = arguments.GetValue(_size),
+        UseHardwareDecoding = UsesHardwareDecoding(arguments),
     };
+
+    private FrameRate? FrameRateFrom(ParseResult arguments) =>
+        arguments.GetValue(_framesPerSecond) is { } framesPerSecond ? FrameRate.FromFramesPerSecond(framesPerSecond) : null;
+
+    private bool UsesHardwareDecoding(ParseResult arguments) =>
+        !NoAcceleration.Equals(arguments.GetValue(_hardwareAcceleration), StringComparison.OrdinalIgnoreCase);
 }

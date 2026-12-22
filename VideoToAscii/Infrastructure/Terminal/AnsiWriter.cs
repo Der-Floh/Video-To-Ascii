@@ -11,10 +11,17 @@ internal sealed class AnsiWriter
 
     private byte[] _buffer = new byte[64 * 1024];
     private int _length;
+    private Color? _foreground;
+    private Color? _background;
 
     public ReadOnlySpan<byte> Written => _buffer.AsSpan(0, _length);
 
-    public void Clear() => _length = 0;
+    public void Clear()
+    {
+        _length = 0;
+        _foreground = null;
+        _background = null;
+    }
 
     public void MoveTo(int column, int row)
     {
@@ -32,11 +39,24 @@ internal sealed class AnsiWriter
         Append("C"u8);
     }
 
-    public void SetForeground(Color color) => SetColor("\e[38;2;"u8, color);
+    public void ResetColors()
+    {
+        Append("\e[0m"u8);
+        _foreground = null;
+        _background = null;
+    }
 
-    public void SetBackground(Color color) => SetColor("\e[48;2;"u8, color);
+    public Cell AppendCell(Cell cell, CellColors colors, int tolerance)
+    {
+        if (colors.HasFlag(CellColors.Foreground))
+            UseColor(ref _foreground, cell.Foreground, tolerance, "\e[38;2;"u8);
 
-    public void ResetColors() => Append("\e[0m"u8);
+        if (colors.HasFlag(CellColors.Background))
+            UseColor(ref _background, cell.Background, tolerance, "\e[48;2;"u8);
+
+        Append(cell.Glyph);
+        return new Cell(cell.Glyph, _foreground ?? default, _background ?? default);
+    }
 
     public void Append(ReadOnlySpan<byte> utf8Text)
     {
@@ -44,7 +64,7 @@ internal sealed class AnsiWriter
         _length += utf8Text.Length;
     }
 
-    public void Append(char glyph) => _length += new Rune(glyph).EncodeToUtf8(Reserve(MaxGlyphLength));
+    private void Append(char glyph) => _length += new Rune(glyph).EncodeToUtf8(Reserve(MaxGlyphLength));
 
     private void Append(int number)
     {
@@ -52,15 +72,19 @@ internal sealed class AnsiWriter
         _length += written;
     }
 
-    private void SetColor(ReadOnlySpan<byte> prefix, Color color)
+    private void UseColor(ref Color? active, Color wanted, int tolerance, ReadOnlySpan<byte> sequence)
     {
-        Append(prefix);
-        Append(color.Red);
+        if (active is { } color && color.LooksLike(wanted, tolerance))
+            return;
+
+        Append(sequence);
+        Append(wanted.Red);
         Append(";"u8);
-        Append(color.Green);
+        Append(wanted.Green);
         Append(";"u8);
-        Append(color.Blue);
+        Append(wanted.Blue);
         Append("m"u8);
+        active = wanted;
     }
 
     private Span<byte> Reserve(int count)

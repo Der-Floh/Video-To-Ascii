@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 
 using VideoToAscii.Cli;
+using VideoToAscii.Exporting;
 using VideoToAscii.Infrastructure.Audio;
 using VideoToAscii.Infrastructure.FFmpeg;
 using VideoToAscii.Infrastructure.Input;
@@ -24,6 +25,7 @@ internal static class ServiceCollectionExtensions
             .AddSingleton<IMediaRepository, FFmpegMediaRepository>()
             .AddSingleton<IPlaybackService, PlaybackService>()
             .AddSingleton<IExportService, ExportService>()
+            .AddSingleton<IFrameExporterFactory, FrameExporterFactory>()
             .AddSingleton<IFrameSourceFactory, FramePrebufferFactory>()
             .AddFrameRenderers()
             .AddAudio()
@@ -37,7 +39,9 @@ internal static class ServiceCollectionExtensions
             .AddSingleton<IFrameRenderer, AsciiColorRenderer>()
             .AddSingleton<IFrameRenderer, JustAsciiRenderer>()
             .AddSingleton<IFrameRenderer, HalfBlockRenderer>()
-            .AddSingleton<FrameRendererCatalog>();
+            .AddSingleton<FrameRendererCatalog>()
+            .AddSingleton<VideoSettingsFactory>()
+            .AddSingleton<FrameDecoderFactory>();
 
         private IServiceCollection AddAudio()
         {

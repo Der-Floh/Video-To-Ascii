@@ -1,4 +1,5 @@
 using VideoToAscii.Infrastructure.Terminal;
+using VideoToAscii.Rendering;
 
 namespace VideoToAscii.Playback;
 

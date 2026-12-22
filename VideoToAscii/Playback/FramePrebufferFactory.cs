@@ -1,22 +1,9 @@
-using VideoToAscii.Models;
 using VideoToAscii.Rendering;
-using VideoToAscii.Repositories;
 
 namespace VideoToAscii.Playback;
 
-internal sealed class FramePrebufferFactory(IMediaRepository repository) : IFrameSourceFactory
+internal sealed class FramePrebufferFactory(FrameDecoderFactory decoders) : IFrameSourceFactory
 {
-    public IFrameSource OpenAt(TimeSpan start, FrameLayout layout, VideoSettings settings)
-    {
-        var firstFrame = settings.FrameRate.StartOfFrameAt(start);
-        var request = new VideoRequest(layout.Pixels, settings.FrameRate, firstFrame, settings.UseHardwareDecoding);
-
-        return new FramePrebuffer(
-            repository.OpenRgbFrames(settings.Media, request),
-            settings.Renderer,
-            layout,
-            settings.FrameRate,
-            firstFrame,
-            settings.BufferedFrames);
-    }
+    public IFrameSource OpenAt(TimeSpan start, FrameLayout layout, VideoSettings settings) =>
+        new FramePrebuffer(decoders.OpenAt(start, layout, settings), settings.BufferedFrames);
 }

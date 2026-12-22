@@ -62,5 +62,5 @@ public sealed class FramePrebufferTests
     }
 
     private static FramePrebuffer Create(FakeMediaStream video, int capacity) =>
-        new(video, Renderer, Layout, new FrameRate(10, 1), start: TimeSpan.FromSeconds(3), capacity);
+        new(new FrameDecoder(video, Renderer, Layout, new FrameRate(10, 1), start: TimeSpan.FromSeconds(3)), capacity);
 }
