@@ -28,6 +28,7 @@ internal static class FFmpegArguments
             .. InputFrom(media, firstFrame - halfFrame),
             "-map", $"0:{media.Video.Index}",
             "-vf", filters,
+            "-r", $"{request.FrameRate}",
             "-pix_fmt", "rgb24",
             "-f", "rawvideo", "pipe:1",
         ];

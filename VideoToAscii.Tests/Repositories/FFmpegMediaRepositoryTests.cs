@@ -39,6 +39,27 @@ public sealed class FFmpegMediaRepositoryTests(FlashAndBeepClips clips) : IClass
             Assert.Equal(pictureDelayInMilliseconds, (pair.First - pair.Second).TotalMilliseconds, tolerance: 2));
     }
 
+    [Theory]
+    [InlineData(0, 30, 180)]
+    [InlineData(0, 10, 60)]
+    [InlineData(4, 10, 20)]
+    [InlineData(4, 60, 120)]
+    [InlineData(5.5, 25, 13)]
+    public async Task Delivers_exactly_the_frames_of_the_remaining_time(double startSeconds, int framesPerSecond, int expectedFrames)
+    {
+        var frameRate = new FrameRate(framesPerSecond, 1);
+        var start = frameRate.StartOfFrameAt(TimeSpan.FromSeconds(startSeconds));
+        var media = await _repository.GetInfoAsync(clips.Aligned, CancellationToken);
+
+        using var stream = _repository.OpenRgbFrames(media, new VideoRequest(FrameSize, frameRate, start, UseHardwareDecoding: false));
+        var frame = new byte[FrameSize.ByteCount];
+        var frameCount = 0;
+        while (stream.ReadUntilFull(frame) == frame.Length)
+            frameCount++;
+
+        Assert.InRange(frameCount, expectedFrames - 1, expectedFrames + 1);
+    }
+
     [Fact]
     public async Task Reads_information_about_a_file()
     {
