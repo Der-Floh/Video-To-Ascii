@@ -15,6 +15,7 @@ public sealed class FlashAndBeepClips : IAsyncLifetime
     public string LateAudio => _directory.GetPath("late-audio.mkv");
     public string ShiftedStart => _directory.GetPath("shifted-start.ts");
     public string PictureTenMillisecondsLate => _directory.GetPath("picture-10ms-late.mkv");
+    public string Colorful => _directory.GetPath("colorful.mkv");
     public string Silent => _directory.GetPath("silent.mkv");
     public string Broken => _directory.GetPath("broken.mp4");
 
@@ -28,6 +29,7 @@ public sealed class FlashAndBeepClips : IAsyncLifetime
             CreateAsync(Aligned, ["-f", "lavfi", "-i", Flashes, "-f", "lavfi", "-i", Beeps, .. lossless]),
             CreateAsync(LateAudio, ["-f", "lavfi", "-i", Flashes, "-itsoffset", "0.7", "-f", "lavfi", "-i", $"{Beeps},atrim=start=0.7,asetpts=PTS-STARTPTS", .. lossless]),
             CreateAsync(ShiftedStart, ["-f", "lavfi", "-i", Flashes, "-f", "lavfi", "-i", Beeps, "-c:v", "mpeg2video", "-q:v", "2", "-c:a", "mp2", "-output_ts_offset", "5"]),
+            CreateAsync(Colorful, ["-f", "lavfi", "-i", "testsrc2=s=64x36:r=30:d=1", "-c:v", "ffv1"]),
             CreateAsync(Silent, ["-f", "lavfi", "-i", Flashes, "-c:v", "ffv1"]));
 
         await CreateAsync(

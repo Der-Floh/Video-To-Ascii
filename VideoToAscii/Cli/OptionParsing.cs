@@ -37,6 +37,19 @@ internal static class OptionParsing
         return default;
     }
 
+    public static int ParseWholeNumber(ArgumentResult result, int minimum, int maximum)
+    {
+        var text = result.Tokens.Single().Value;
+
+        if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= minimum && number <= maximum)
+            return number;
+
+        result.AddError(maximum == int.MaxValue
+            ? $"'{text}' is not a whole number of at least {minimum}."
+            : $"'{text}' is not a whole number between {minimum} and {maximum}.");
+        return default;
+    }
+
     public static TimeSpan ParseTime(ArgumentResult result)
     {
         var text = result.Tokens.Single().Value;

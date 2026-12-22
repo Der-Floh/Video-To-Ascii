@@ -10,6 +10,8 @@ internal sealed record VideoSettings(MediaInfo Media, IFrameRenderer Renderer, F
 
     public int ReservedRows { get; init; }
 
+    public int MaximumColors { get; init; }
+
     public int BufferedFrames => Math.Max(2, (int)Math.Ceiling(Buffer / FrameRate.FrameDuration));
 
     public FrameLayout LayoutFor(CellSize terminalSize)

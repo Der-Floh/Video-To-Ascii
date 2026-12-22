@@ -18,6 +18,7 @@ Thanks to [Joel Ibaceta/video-to-ascii](https://github.com/joelibaceta/video-to-
 - Sound and picture stay in sync, even on a slow terminal
 - Frames are prepared ahead of time for smooth playback
 - Four rendering strategies, from plain ASCII to `half-block` with four times the detail
+- Any number of colors, from millions down to a handful, always picked to match the scene
 - Pause, seek and change the volume with the keyboard
 - Hardware decoding where available
 - Plays every format your FFmpeg installation supports
@@ -74,6 +75,8 @@ videotoascii <video> [options]
 Options:
   -s, --strategy <name>            Rendering strategy (default: half-block)
                                    Available: half-block, filled-ascii, ascii-color, just-ascii
+  --colors <number>                Largest number of colors, for example 256 or 16
+                                   (default: 0, as many as the terminal can show)
   -o, --output <path>              Export to a file instead of playing
   --no-audio                       Play without sound
   --volume <percent>               Volume from 0 to 100 (default: 100)
@@ -129,6 +132,9 @@ videotoascii video.mp4
 
 # Play as classic ASCII art without sound
 videotoascii video.mp4 -s just-ascii --no-audio
+
+# Use only 16 colors
+videotoascii video.mp4 --colors 16
 
 # Start at 1:30 and repeat until stopped
 videotoascii video.mp4 --start 1:30 --loop

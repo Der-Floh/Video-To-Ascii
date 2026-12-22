@@ -15,6 +15,9 @@ internal sealed class VideoSettingsFactory(FrameRendererCatalog renderers)
             media,
             renderers.Get(options.Strategy),
             options.FrameRate ?? FrameRate.Min(media.Video.FrameRate, HighestDefaultFrameRate),
-            options.UseHardwareDecoding);
+            options.UseHardwareDecoding)
+        {
+            MaximumColors = options.MaximumColors,
+        };
     }
 }

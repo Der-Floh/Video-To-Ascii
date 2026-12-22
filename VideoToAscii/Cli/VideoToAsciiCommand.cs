@@ -89,6 +89,14 @@ internal sealed class VideoToAsciiCommand
         CustomParser = OptionParsing.ParseSize,
     };
 
+    private readonly Option<int> _colors = new("--colors")
+    {
+        Description = "Largest number of colors, for example 256 or 16 (0 = as many as the terminal can show)",
+        HelpName = "number",
+        CustomParser = result => OptionParsing.ParseWholeNumber(result, minimum: 0, maximum: int.MaxValue),
+        DefaultValueFactory = _ => 0,
+    };
+
     private readonly Option<double> _buffer = new("--buffer")
     {
         Description = "How many seconds of frames to prepare ahead",
@@ -107,7 +115,7 @@ internal sealed class VideoToAsciiCommand
     {
         Description = "Volume from 0 to 100",
         HelpName = "percent",
-        CustomParser = result => (int)OptionParsing.ParseNumber(result, minimum: 0, maximum: 100),
+        CustomParser = result => OptionParsing.ParseWholeNumber(result, minimum: 0, maximum: 100),
         DefaultValueFactory = _ => 100,
     };
 
@@ -132,6 +140,7 @@ internal sealed class VideoToAsciiCommand
             _video,
             _file,
             _strategy,
+            _colors,
             _output,
             _withAudio,
             _withoutAudio,
@@ -218,6 +227,7 @@ internal sealed class VideoToAsciiCommand
         Start = arguments.GetValue(_start),
         FrameRate = FrameRateFrom(arguments),
         Size = arguments.GetValue(_size),
+        MaximumColors = arguments.GetValue(_colors),
         UseHardwareDecoding = UsesHardwareDecoding(arguments),
         WithAudio = arguments.GetValue(_withAudio) && !arguments.GetValue(_withoutAudio),
         Volume = arguments.GetValue(_volume),
@@ -234,6 +244,7 @@ internal sealed class VideoToAsciiCommand
         Start = arguments.GetValue(_start),
         FrameRate = FrameRateFrom(arguments),
         Size = arguments.GetValue(_size),
+        MaximumColors = arguments.GetValue(_colors),
         UseHardwareDecoding = UsesHardwareDecoding(arguments),
     };
 

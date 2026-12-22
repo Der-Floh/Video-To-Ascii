@@ -38,6 +38,7 @@ public sealed class VideoToAsciiCommandTests : IDisposable
         Assert.NotNull(_playback.ReceivedOptions);
         Assert.Equal(_video, _playback.ReceivedOptions.FilePath);
         Assert.Equal("half-block", _playback.ReceivedOptions.Strategy);
+        Assert.Equal(0, _playback.ReceivedOptions.MaximumColors);
         Assert.True(_playback.ReceivedOptions.WithAudio);
     }
 
@@ -116,12 +117,13 @@ public sealed class VideoToAsciiCommandTests : IDisposable
     {
         var target = _directory.GetPath("result.json");
 
-        Assert.Equal(ExitCodes.Success, await InvokeAsync("-f", _video, alias, target, "--size", "80x25", "--start", "5"));
+        Assert.Equal(ExitCodes.Success, await InvokeAsync("-f", _video, alias, target, "--size", "80x25", "--start", "5", "--colors", "16"));
 
         Assert.NotNull(_export.ReceivedOptions);
         Assert.Equal(target, _export.ReceivedOptions.OutputPath);
         Assert.Equal(new CellSize(80, 25), _export.ReceivedOptions.Size);
         Assert.Equal(TimeSpan.FromSeconds(5), _export.ReceivedOptions.Start);
+        Assert.Equal(16, _export.ReceivedOptions.MaximumColors);
         Assert.Null(_playback.ReceivedOptions);
         Assert.Equal($"Exported 300 frames to {target} (3.0 MiB){Environment.NewLine}", _output.ToString());
         Assert.Contains("|██████████░░░░░░░░░░| 50.0%", _error.ToString());
@@ -158,12 +160,13 @@ public sealed class VideoToAsciiCommandTests : IDisposable
     [Fact]
     public async Task Passes_video_options_on()
     {
-        await InvokeAsync(_video, "--fps", "23.976", "--size", "160x45", "--buffer", "2.5", "--hwaccel", "none");
+        await InvokeAsync(_video, "--fps", "23.976", "--size", "160x45", "--buffer", "2.5", "--hwaccel", "none", "--colors", "256");
 
         Assert.NotNull(_playback.ReceivedOptions);
         Assert.Equal(23.976, _playback.ReceivedOptions.FrameRate?.FramesPerSecond);
         Assert.Equal(new CellSize(160, 45), _playback.ReceivedOptions.Size);
         Assert.Equal(TimeSpan.FromSeconds(2.5), _playback.ReceivedOptions.Buffer);
+        Assert.Equal(256, _playback.ReceivedOptions.MaximumColors);
         Assert.False(_playback.ReceivedOptions.UseHardwareDecoding);
     }
 
@@ -197,6 +200,9 @@ public sealed class VideoToAsciiCommandTests : IDisposable
     [InlineData("--start", "1::2")]
     [InlineData("--volume", "101")]
     [InlineData("--volume", "loud")]
+    [InlineData("--colors", "-1")]
+    [InlineData("--colors", "2.5")]
+    [InlineData("--colors", "many")]
     [InlineData("--fps", "0")]
     [InlineData("--fps", "fast")]
     [InlineData("--size", "160")]

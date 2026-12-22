@@ -26,6 +26,7 @@ Plays videos as ASCII art in your terminal, with synchronized sound.
 ## Key Features
 * Sound and picture stay in sync, even on a slow terminal
 * Four rendering strategies: `half-block`, `filled-ascii`, `ascii-color`, `just-ascii`
+* Any number of colors, always picked to match the scene
 * Pause, seek and change the volume with the keyboard
 * Hardware decoding where available
 * Plays every format your FFmpeg installation supports
@@ -46,6 +47,8 @@ videotoascii [video] [options]
 Options:
   -s, --strategy [name]            Rendering strategy (default: half-block)
                                    Available: half-block, filled-ascii, ascii-color, just-ascii
+  --colors [number]                Largest number of colors, for example 256 or 16
+                                   (default: 0, as many as the terminal can show)
   -o, --output [path]              Export to a file instead of playing
   --no-audio                       Play without sound
   --volume [percent]               Volume from 0 to 100 (default: 100)

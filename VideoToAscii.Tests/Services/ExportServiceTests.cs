@@ -47,6 +47,22 @@ public sealed class ExportServiceTests : IClassFixture<FlashAndBeepClips>, IDisp
         Assert.Equal(1, _progress.Last);
     }
 
+    [Theory]
+    [InlineData(0, 4, 1000)]
+    [InlineData(3, 1, 3)]
+    public async Task Limits_the_colors_of_every_frame(int maximumColors, int fewestExpected, int mostExpected)
+    {
+        var options = CreateOptions("video.json") with { FilePath = _clips.Colorful, MaximumColors = maximumColors };
+
+        await _service.ExportAsync(options, _progress, CancellationToken);
+
+        var frames = JsonSerializer.Deserialize<string[][]>(await File.ReadAllBytesAsync(options.OutputPath, CancellationToken))!;
+        Assert.All(frames, rows => Assert.InRange(CountColors(rows), fewestExpected, mostExpected));
+    }
+
+    private static int CountColors(string[] rows) =>
+        rows.SelectMany(row => row.Split('\e')).Where(sequence => sequence.StartsWith("[38;2;")).Select(sequence => sequence.Split('m')[0]).Distinct().Count();
+
     [Fact]
     public async Task Refuses_to_overwrite_the_video_itself()
     {
