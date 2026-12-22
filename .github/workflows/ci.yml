@@ -91,9 +91,10 @@ jobs:
         run: |
           app="$PUBLISH_DIR/VideoToAscii"
           if [ "$RUNNER_OS" = Windows ]; then app="$app.exe"; fi
-          "$app" --version | tee /dev/stderr | tr -d '\r' | grep -Fxq "$PREVIEW_VERSION"
+          version="$("$app" --version | tr -d '\r')"
           size="$(wc -c < "$app")"
-          echo "$size bytes"
+          echo "Version $version, $size bytes"
+          test "$version" = "$PREVIEW_VERSION"
           test "$size" -lt 5242880
           cd "$RUNNER_TEMP"
           ffmpeg -v error -f lavfi -i testsrc2=s=320x180:r=30:d=2 -f lavfi -i sine=d=2 -shortest clip.mp4
