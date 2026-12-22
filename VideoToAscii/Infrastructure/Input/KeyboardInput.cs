@@ -36,10 +36,16 @@ internal sealed class KeyboardInput : IPlayerInput
 
     private void Listen()
     {
-        while (true)
+        try
         {
-            if (ToCommand(Console.ReadKey(intercept: true).Key) is { } command)
-                _commands.Enqueue(command);
+            while (true)
+            {
+                if (ToCommand(Console.ReadKey(intercept: true).Key) is { } command)
+                    _commands.Enqueue(command);
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or IOException)
+        {
         }
     }
 }

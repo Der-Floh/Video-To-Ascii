@@ -8,6 +8,7 @@ internal sealed class AlsaAudioOutput : IAudioOutput
 {
     private static readonly TimeSpan Latency = TimeSpan.FromMilliseconds(150);
     private static readonly TimeSpan PeriodDuration = TimeSpan.FromMilliseconds(10);
+    private static readonly TimeSpan LongestShutdown = TimeSpan.FromSeconds(1);
 
     private readonly nint _device;
     private readonly AudioSampleReader _readSamples;
@@ -56,8 +57,9 @@ internal sealed class AlsaAudioOutput : IAudioOutput
     {
         _isDisposed = true;
         _playing.Set();
-        _feeder.Join();
-        _playing.Dispose();
+
+        if (_feeder.Join(LongestShutdown))
+            _playing.Dispose();
     }
 
     private void Feed()
