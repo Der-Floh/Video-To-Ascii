@@ -31,6 +31,7 @@ internal sealed class ColorLimiter(int maximumColors, CellColors usedColors)
             _previousCells = new Cell[cells.Length];
 
         cells.CopyTo(_previousCells, 0);
+        frame.Palette = _palette.ColorsByGreen;
     }
 
     private bool AdaptPaletteTo(AsciiFrame frame)

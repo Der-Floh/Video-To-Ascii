@@ -8,5 +8,7 @@ internal sealed class AsciiFrame(CellSize size)
 
     public TimeSpan Timestamp { get; set; }
 
+    public Color[]? Palette { get; set; }
+
     public ReadOnlySpan<Cell> Row(int row) => Cells.AsSpan(row * size.Columns, size.Columns);
 }

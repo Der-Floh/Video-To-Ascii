@@ -1,4 +1,5 @@
 using VideoToAscii.Models;
+using VideoToAscii.Playback;
 using VideoToAscii.Rendering;
 using VideoToAscii.Tests.Support;
 
@@ -20,16 +21,23 @@ public sealed class ColorLimiterTests
     [InlineData(255)]
     [InlineData(256)]
     [InlineData(1000)]
-    public void Never_shows_more_colors_than_allowed(int maximumColors)
+    public void Screen_never_shows_more_colors_than_allowed_not_even_after_seeking(int maximumColors)
     {
-        var limiter = new ColorLimiter(maximumColors, BothColors);
+        var screen = new VirtualScreen(Size);
+        var encoder = new AnsiFrameEncoder(new FrameLayout(new PixelSize(60, 40), Size, Left: 0, Top: 0), BothColors);
 
-        for (var iteration = 0; iteration < 12; iteration++)
+        for (var seek = 0; seek < 4; seek++)
         {
-            var frame = iteration % 4 == 3 ? CreateGradient(iteration * 20) : Frames.Random(Size, _random);
-            limiter.Limit(frame);
+            var limiter = new ColorLimiter(maximumColors, BothColors);
 
-            Assert.InRange(ColorsOf(frame).Count, 1, maximumColors);
+            for (var iteration = 0; iteration < 6; iteration++)
+            {
+                var frame = iteration == 3 ? Frames.Random(Size, _random) : CreateGradient(iteration + seek, noise: 3);
+                limiter.Limit(frame);
+                screen.Write(encoder.EncodeChanges(frame, tolerance: AdaptiveTolerance.Maximum));
+
+                Assert.InRange(CountColorsOn(screen), 1, maximumColors);
+            }
         }
     }
 
@@ -89,8 +97,18 @@ public sealed class ColorLimiterTests
         Assert.Equal(original.Cells.Select(cell => cell.Glyph), frame.Cells.Select(cell => cell.Glyph));
     }
 
-    private static HashSet<Color> ColorsOf(AsciiFrame frame) =>
-        [.. frame.Cells.SelectMany(cell => new[] { cell.Foreground, cell.Background })];
+    private static int CountColorsOn(VirtualScreen screen)
+    {
+        var colors = new HashSet<Color>();
+        for (var index = 0; index < Size.CellCount; index++)
+        {
+            var cell = screen[index % Size.Columns, index / Size.Columns];
+            colors.Add(cell.Foreground);
+            colors.Add(cell.Background);
+        }
+
+        return colors.Count;
+    }
 
     private static void AssertSimilar(AsciiFrame expected, AsciiFrame actual, int tolerance) =>
         Assert.All(expected.Cells.Zip(actual.Cells), pair => Assert.True(pair.First.LooksLike(pair.Second, tolerance), $"{pair}"));

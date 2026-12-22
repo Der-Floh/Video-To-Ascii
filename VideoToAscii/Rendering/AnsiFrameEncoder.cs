@@ -7,9 +7,16 @@ internal sealed class AnsiFrameEncoder(FrameLayout layout, CellColors colors)
 {
     private readonly Cell?[] _shown = new Cell?[layout.Cells.CellCount];
     private readonly AnsiWriter _ansi = new();
+    private Color[]? _palette;
 
     public ReadOnlySpan<byte> EncodeChanges(AsciiFrame frame, int tolerance)
     {
+        if (frame.Palette != _palette)
+        {
+            _palette = frame.Palette;
+            tolerance = ColorTolerance.None;
+        }
+
         _ansi.Clear();
         _ansi.Append(AnsiSequences.BeginSynchronizedUpdate);
 

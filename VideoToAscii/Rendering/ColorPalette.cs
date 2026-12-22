@@ -9,7 +9,8 @@ internal sealed class ColorPalette
     private static readonly Comparer<Color> ByGreen = Comparer<Color>.Create((first, second) => first.Green.CompareTo(second.Green));
 
     private readonly Color?[] _nearest = new Color?[ColorGrid.Size];
-    private Color[] _colorsByGreen = [];
+
+    public Color[] ColorsByGreen { get; private set; } = [];
 
     public void Replace(IReadOnlyList<ColorBox> boxes)
     {
@@ -26,12 +27,12 @@ internal sealed class ColorPalette
         }
 
         Array.Sort(colors, ByGreen);
-        _colorsByGreen = colors;
+        ColorsByGreen = colors;
     }
 
     public bool Represents(ReadOnlySpan<ColorCount> colors, double maximumError)
     {
-        if (_colorsByGreen is [])
+        if (ColorsByGreen is [])
             return false;
 
         foreach (var color in colors)
@@ -50,10 +51,10 @@ internal sealed class ColorPalette
     private Color? SearchNearest(Color wanted, int maximumDistance)
     {
         Color? nearest = null;
-        var found = Array.BinarySearch(_colorsByGreen, wanted, ByGreen);
+        var found = Array.BinarySearch(ColorsByGreen, wanted, ByGreen);
         var start = found < 0 ? ~found : found;
 
-        for (var position = start; position < _colorsByGreen.Length && IsInReach(position); position++)
+        for (var position = start; position < ColorsByGreen.Length && IsInReach(position); position++)
             Compare(position);
 
         for (var position = start - 1; position >= 0 && IsInReach(position); position--)
@@ -63,15 +64,15 @@ internal sealed class ColorPalette
 
         bool IsInReach(int position)
         {
-            var greenDistance = _colorsByGreen[position].Green - wanted.Green;
+            var greenDistance = ColorsByGreen[position].Green - wanted.Green;
             return greenDistance * greenDistance <= maximumDistance;
         }
 
         void Compare(int position)
         {
-            var distance = _colorsByGreen[position].DistanceTo(wanted);
+            var distance = ColorsByGreen[position].DistanceTo(wanted);
             if (distance <= maximumDistance)
-                (nearest, maximumDistance) = (_colorsByGreen[position], distance - 1);
+                (nearest, maximumDistance) = (ColorsByGreen[position], distance - 1);
         }
     }
 }
