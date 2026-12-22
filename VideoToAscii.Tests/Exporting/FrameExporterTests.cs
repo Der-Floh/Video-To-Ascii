@@ -86,11 +86,20 @@ public sealed class FrameExporterTests : IDisposable
         var path = Export("video.sh", [.. Enumerable.Repeat(CreateFrame(), 11)]);
 
         var startedAt = Stopwatch.GetTimestamp();
-        var output = await ProcessRunner.RunAsync(path);
+        var output = await ProcessRunner.RunAsync("bash", path);
 
         Assert.InRange(Stopwatch.GetElapsedTime(startedAt).TotalSeconds, 1, 1.5);
         Assert.StartsWith($"\e[?25l\e[2J\e[H{FirstRow}\n{SecondRow}\e[H{FirstRow}", output);
         Assert.EndsWith("\e[0m\e[?25h\n", output);
+    }
+
+    [Fact]
+    public void Shell_scripts_are_executable()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no executable flag.");
+
+        Assert.True(File.GetUnixFileMode(Export("video.sh", CreateFrame())).HasFlag(UnixFileMode.UserExecute));
+        Assert.False(File.GetUnixFileMode(Export("video.txt", CreateFrame())).HasFlag(UnixFileMode.UserExecute));
     }
 
     [Theory]
