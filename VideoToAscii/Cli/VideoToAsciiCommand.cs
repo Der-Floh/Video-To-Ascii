@@ -1,6 +1,7 @@
 using System.CommandLine;
 
 using VideoToAscii.Models;
+using VideoToAscii.Rendering;
 using VideoToAscii.Services;
 
 namespace VideoToAscii.Cli;
@@ -8,6 +9,8 @@ namespace VideoToAscii.Cli;
 internal sealed class VideoToAsciiCommand
 {
     private const string DefaultStrategy = "filled-ascii";
+    private const string AutomaticAcceleration = "auto";
+    private const string NoAcceleration = "none";
 
     private readonly IPlaybackService _playback;
     private readonly IExportService _export;
@@ -37,14 +40,43 @@ internal sealed class VideoToAsciiCommand
         Description = "Play audio track",
     };
 
-    public VideoToAsciiCommand(IPlaybackService playback, IExportService export)
+    private readonly Option<double?> _framesPerSecond = new("--fps")
+    {
+        Description = "Limit the frame rate [default: source rate, at most 60]",
+        HelpName = "number",
+        CustomParser = result => OptionParsing.ParseNumber(result, minimum: 0.1, maximum: 240),
+    };
+
+    private readonly Option<CellSize?> _size = new("--size")
+    {
+        Description = "Picture size in characters, for example 120x30 [default: terminal size]",
+        HelpName = "columns x rows",
+        CustomParser = OptionParsing.ParseSize,
+    };
+
+    private readonly Option<double> _buffer = new("--buffer")
+    {
+        Description = "How many seconds of frames to prepare ahead",
+        HelpName = "seconds",
+        CustomParser = result => OptionParsing.ParseNumber(result, minimum: 0.1, maximum: 30),
+        DefaultValueFactory = _ => 1,
+    };
+
+    private readonly Option<string> _hardwareAcceleration = new("--hwaccel")
+    {
+        Description = "Decode the video on the graphics card if possible",
+        DefaultValueFactory = _ => AutomaticAcceleration,
+    };
+
+    public VideoToAsciiCommand(IPlaybackService playback, IExportService export, FrameRendererCatalog renderers)
     {
         _playback = playback;
         _export = export;
 
         _file.AcceptExistingOnly();
-        _strategy.AcceptOnlyFromAmong(StringComparer.OrdinalIgnoreCase, DefaultStrategy, "ascii-color", "just-ascii");
+        _strategy.AcceptOnlyFromAmong(StringComparer.OrdinalIgnoreCase, renderers.Names);
         _output.AcceptLegalFilePathsOnly();
+        _hardwareAcceleration.AcceptOnlyFromAmong(StringComparer.OrdinalIgnoreCase, AutomaticAcceleration, NoAcceleration);
 
         _root = new RootCommand("Plays videos in the terminal, using colored characters as pixels")
         {
@@ -52,6 +84,10 @@ internal sealed class VideoToAsciiCommand
             _strategy,
             _output,
             _withAudio,
+            _framesPerSecond,
+            _size,
+            _buffer,
+            _hardwareAcceleration,
         };
         _root.SetAction(ExecuteAsync);
     }
@@ -86,6 +122,10 @@ internal sealed class VideoToAsciiCommand
         FilePath = arguments.GetRequiredValue(_file).FullName,
         Strategy = arguments.GetRequiredValue(_strategy),
         WithAudio = arguments.GetValue(_withAudio),
+        FrameRate = arguments.GetValue(_framesPerSecond) is { } framesPerSecond ? FrameRate.FromFramesPerSecond(framesPerSecond) : null,
+        Size = arguments.GetValue(_size),
+        Buffer = TimeSpan.FromSeconds(arguments.GetValue(_buffer)),
+        UseHardwareDecoding = !NoAcceleration.Equals(arguments.GetValue(_hardwareAcceleration), StringComparison.OrdinalIgnoreCase),
     };
 
     private ExportOptions ToExportOptions(ParseResult arguments, FileInfo output) => new()

@@ -1,6 +1,8 @@
 using System.CommandLine;
 
 using VideoToAscii.Cli;
+using VideoToAscii.Models;
+using VideoToAscii.Rendering;
 using VideoToAscii.Tests.Support;
 
 namespace VideoToAscii.Tests.Cli;
@@ -13,6 +15,8 @@ public sealed class VideoToAsciiCommandTests : IDisposable
     private readonly StringWriter _output = new();
     private readonly StringWriter _error = new();
     private readonly string _video;
+
+    private static FrameRendererCatalog Renderers => new([new FilledAsciiRenderer(), new AsciiColorRenderer(), new JustAsciiRenderer(), new HalfBlockRenderer()]);
 
     public VideoToAsciiCommandTests() => _video = _directory.CreateFile("video.mp4");
 
@@ -94,6 +98,47 @@ public sealed class VideoToAsciiCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task Uses_sensible_video_defaults()
+    {
+        await InvokeAsync("-f", _video);
+
+        Assert.NotNull(_playback.ReceivedOptions);
+        Assert.Null(_playback.ReceivedOptions.FrameRate);
+        Assert.Null(_playback.ReceivedOptions.Size);
+        Assert.Equal(TimeSpan.FromSeconds(1), _playback.ReceivedOptions.Buffer);
+        Assert.True(_playback.ReceivedOptions.UseHardwareDecoding);
+    }
+
+    [Fact]
+    public async Task Passes_video_options_on()
+    {
+        await InvokeAsync("-f", _video, "--fps", "23.976", "--size", "160x45", "--buffer", "2.5", "--hwaccel", "none");
+
+        Assert.NotNull(_playback.ReceivedOptions);
+        Assert.Equal(23.976, _playback.ReceivedOptions.FrameRate?.FramesPerSecond);
+        Assert.Equal(new CellSize(160, 45), _playback.ReceivedOptions.Size);
+        Assert.Equal(TimeSpan.FromSeconds(2.5), _playback.ReceivedOptions.Buffer);
+        Assert.False(_playback.ReceivedOptions.UseHardwareDecoding);
+    }
+
+    [Theory]
+    [InlineData("--fps", "0")]
+    [InlineData("--fps", "fast")]
+    [InlineData("--size", "160")]
+    [InlineData("--size", "0x45")]
+    [InlineData("--size", "-5x45")]
+    [InlineData("--buffer", "-1")]
+    [InlineData("--buffer", "long")]
+    [InlineData("--buffer", "NaN")]
+    [InlineData("--hwaccel", "quantum")]
+    public async Task Rejects_invalid_values(string option, string value)
+    {
+        Assert.Equal(ExitCodes.Failure, await InvokeAsync("-f", _video, option, value));
+        Assert.Null(_playback.ReceivedOptions);
+        Assert.NotEmpty(_error.ToString());
+    }
+
+    [Fact]
     public async Task Reports_known_errors_with_a_failing_exit_code()
     {
         var failing = new FakePlaybackService(new VideoToAsciiException("no such codec"));
@@ -105,7 +150,7 @@ public sealed class VideoToAsciiCommandTests : IDisposable
     private Task<int> InvokeAsync(params string[] arguments) => InvokeAsync(_playback, arguments);
 
     private Task<int> InvokeAsync(FakePlaybackService playback, params string[] arguments) =>
-        new VideoToAsciiCommand(playback, _export).InvokeAsync(
+        new VideoToAsciiCommand(playback, _export, Renderers).InvokeAsync(
             arguments,
             new InvocationConfiguration { Output = _output, Error = _error });
 }
