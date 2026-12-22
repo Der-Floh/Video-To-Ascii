@@ -76,11 +76,12 @@ public sealed class VideoToAsciiCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task Asks_for_a_video_if_there_are_only_options()
+    public async Task Asks_for_a_video_without_burying_the_question_under_the_help()
     {
         Assert.Equal(ExitCodes.Failure, await InvokeAsync("--stats"));
 
-        Assert.Contains("Which video?", _error.ToString());
+        Assert.StartsWith("Which video?", _error.ToString());
+        Assert.Empty(_output.ToString().Trim());
     }
 
     [Theory]

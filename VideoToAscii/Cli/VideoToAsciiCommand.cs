@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.CommandLine.Invocation;
 using System.CommandLine.Parsing;
 
 using VideoToAscii.Models;
@@ -160,7 +161,12 @@ internal sealed class VideoToAsciiCommand
     public Task<int> InvokeAsync(string[] args, InvocationConfiguration? configuration = null)
     {
         var allowFileNamesWithAtSign = new ParserConfiguration { ResponseFileTokenReplacer = null };
-        return _root.Parse(args is [] ? ["--help"] : args, allowFileNamesWithAtSign).InvokeAsync(configuration);
+        var arguments = _root.Parse(args is [] ? ["--help"] : args, allowFileNamesWithAtSign);
+
+        if (arguments.Action is ParseErrorAction showError)
+            showError.ShowHelp = false;
+
+        return arguments.InvokeAsync(configuration);
     }
 
     private void RequireOneVideo(CommandResult command)
