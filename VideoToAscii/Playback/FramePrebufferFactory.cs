@@ -8,7 +8,7 @@ internal sealed class FramePrebufferFactory(IMediaRepository repository) : IFram
 {
     public IFrameSource OpenAt(TimeSpan start, FrameLayout layout, VideoSettings settings)
     {
-        var firstFrame = settings.FrameRate.NearestFrameTime(start);
+        var firstFrame = settings.FrameRate.StartOfFrameAt(start);
         var request = new VideoRequest(layout.Pixels, settings.FrameRate, firstFrame, settings.UseHardwareDecoding);
 
         return new FramePrebuffer(

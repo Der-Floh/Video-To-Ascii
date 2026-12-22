@@ -134,6 +134,21 @@ public sealed class VideoToAsciiCommandTests : IDisposable
     }
 
     [Theory]
+    [InlineData("90", 90)]
+    [InlineData("1:30", 90)]
+    [InlineData("1:02:03.5", 3723.5)]
+    public async Task Accepts_start_times_as_seconds_or_clock_time(string start, double expectedSeconds)
+    {
+        await InvokeAsync("-f", _video, "--start", start, "--loop");
+
+        Assert.Equal(expectedSeconds, _playback.ReceivedOptions?.Start.TotalSeconds);
+        Assert.True(_playback.ReceivedOptions?.Loop);
+    }
+
+    [Theory]
+    [InlineData("--start", "soon")]
+    [InlineData("--start", "-5")]
+    [InlineData("--start", "1::2")]
     [InlineData("--volume", "101")]
     [InlineData("--volume", "loud")]
     [InlineData("--fps", "0")]

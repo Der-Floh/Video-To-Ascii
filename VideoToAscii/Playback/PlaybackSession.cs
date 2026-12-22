@@ -1,42 +1,52 @@
 namespace VideoToAscii.Playback;
 
-internal sealed class PlaybackSession(VideoTrack video, IPlaybackClock clock, IFrameTimer timer, StatisticsLine? statisticsLine = null)
+internal sealed class PlaybackSession(
+    VideoTrack video, Playhead playhead, PlayerControls controls, IFrameTimer timer, StatisticsLine? statisticsLine, TimeSpan? loopTo)
 {
     private static readonly TimeSpan LongestWait = TimeSpan.FromMilliseconds(10);
 
-    private bool _isBuffering = true;
-
-    private bool HasFinished => video.HasFinishedAt(clock.Position) && !clock.HasSoundLeft;
+    private bool HasFinished => video.HasFinishedAt(playhead.Position) && !playhead.HasSoundLeft;
 
     public void Run(CancellationToken cancellationToken)
     {
-        while (!cancellationToken.IsCancellationRequested && !HasFinished)
+        while (!cancellationToken.IsCancellationRequested)
         {
-            video.FollowTerminalSize(clock.Position);
+            controls.HandleInput();
+            if (controls.HasQuit)
+                return;
+
+            if (video.HasShownPosition && controls.TakeSeekTarget() is { } seekTarget)
+                MoveTo(seekTarget);
+            else if (HasFinished && loopTo is { } loopStart)
+                MoveTo(loopStart);
+            else if (HasFinished)
+                return;
+
+            video.FollowTerminalSize(playhead.Position);
             UpdateBuffering();
-            video.ShowDueFrame(clock);
+            video.ShowDueFrame(playhead.Position);
             statisticsLine?.Update(video.BufferedFrames, video.BufferCapacity);
             WaitForNextStep();
         }
     }
 
+    private void MoveTo(TimeSpan position)
+    {
+        video.RestartAt(position);
+        playhead.MoveTo(position);
+    }
+
     private void UpdateBuffering()
     {
-        if (_isBuffering && video.IsReady)
-        {
-            _isBuffering = false;
-            clock.Resume();
-        }
-        else if (!_isBuffering && video.HasStalledAt(clock.Position))
-        {
-            _isBuffering = true;
-            clock.Pause();
-        }
+        if (playhead.IsBuffering && video.IsReady)
+            playhead.ContinueAfterBuffering();
+        else if (!playhead.IsBuffering && video.HasStalledAt(playhead.Position))
+            playhead.WaitForBuffer();
     }
 
     private void WaitForNextStep()
     {
-        var untilNextFrame = video.NextFrameAt - clock.Position ?? LongestWait;
+        var untilNextFrame = video.NextFrameAt - playhead.Position ?? LongestWait;
         if (untilNextFrame > TimeSpan.Zero)
             timer.Wait(untilNextFrame < LongestWait ? untilNextFrame : LongestWait);
     }

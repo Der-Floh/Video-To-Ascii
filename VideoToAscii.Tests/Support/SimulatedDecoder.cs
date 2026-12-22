@@ -8,12 +8,14 @@ namespace VideoToAscii.Tests.Support;
 
 internal sealed class SimulatedDecoder(TimeProvider time, int frameCount, Func<int, TimeSpan> decodingTimeOfFrame) : IFrameSourceFactory
 {
+    public int FrameCount => frameCount;
+
     public List<(TimeSpan Start, FrameLayout Layout)> Openings { get; } = [];
 
     public IFrameSource OpenAt(TimeSpan start, FrameLayout layout, VideoSettings settings)
     {
         Openings.Add((start, layout));
-        var firstIndex = (int)Math.Round(start / settings.FrameRate.FrameDuration);
+        var firstIndex = (int)Math.Floor((start / settings.FrameRate.FrameDuration) + 1e-6);
         return new Source(this, firstIndex, layout, settings);
     }
 
@@ -67,8 +69,6 @@ internal sealed class SimulatedDecoder(TimeProvider time, int frameCount, Func<i
             }
         }
     }
-
-    private int FrameCount => frameCount;
 
     private DateTimeOffset Now => time.GetUtcNow();
 

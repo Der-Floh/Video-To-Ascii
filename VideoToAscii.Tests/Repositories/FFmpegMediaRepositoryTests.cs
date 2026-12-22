@@ -26,7 +26,7 @@ public sealed class FFmpegMediaRepositoryTests(FlashAndBeepClips clips) : IClass
     [InlineData("shifted-start.ts", 0, 0)]
     public async Task Flashes_and_beeps_keep_their_original_distance(string clip, double startSeconds, int pictureDelayInMilliseconds)
     {
-        var start = FrameRate.NearestFrameTime(TimeSpan.FromSeconds(startSeconds));
+        var start = FrameRate.StartOfFrameAt(TimeSpan.FromSeconds(startSeconds));
         var media = await _repository.GetInfoAsync(clips.PathOf(clip), CancellationToken);
 
         var flashes = FindFlashes(media, start);

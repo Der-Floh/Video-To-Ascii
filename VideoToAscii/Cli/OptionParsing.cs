@@ -36,4 +36,23 @@ internal static class OptionParsing
         result.AddError(string.Create(CultureInfo.InvariantCulture, $"'{text}' is not a number between {minimum} and {maximum}."));
         return default;
     }
+
+    public static TimeSpan ParseTime(ArgumentResult result)
+    {
+        var text = result.Tokens.Single().Value;
+        var seconds = 0.0;
+
+        foreach (var part in text.Split(':'))
+        {
+            if (!double.TryParse(part, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number))
+            {
+                result.AddError($"'{text}' is not a valid time. Use seconds or minutes and seconds, for example 90 or 1:30.");
+                return default;
+            }
+
+            seconds = (seconds * 60) + number;
+        }
+
+        return TimeSpan.FromSeconds(Math.Min(seconds, TimeSpan.MaxValue.TotalSeconds / 2));
+    }
 }

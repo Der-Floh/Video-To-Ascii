@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using VideoToAscii.Cli;
 using VideoToAscii.Infrastructure.Audio;
 using VideoToAscii.Infrastructure.FFmpeg;
+using VideoToAscii.Infrastructure.Input;
 using VideoToAscii.Infrastructure.Terminal;
 using VideoToAscii.Infrastructure.Timing;
 using VideoToAscii.Localization;
@@ -27,6 +28,7 @@ internal static class ServiceCollectionExtensions
             .AddFrameRenderers()
             .AddAudio()
             .AddSingleton<ITerminal, ConsoleTerminal>()
+            .AddSingleton<IPlayerInput, KeyboardInput>()
             .AddFrameTimer()
             .AddSingleton(TimeProvider.System);
 

@@ -12,11 +12,11 @@ internal sealed class FramePresenter(IFrameSource source, FrameDisplay display, 
 
     public TimeSpan? NextFrameAt => PeekNext()?.Timestamp;
 
-    public void ShowDueFrame(IPlaybackClock clock)
+    public void ShowDueFrame(TimeSpan position)
     {
         AsciiFrame? due = null;
 
-        while (PeekNext() is { } next && next.Timestamp <= clock.Position)
+        while (PeekNext() is { } next && next.Timestamp <= position)
         {
             if (due is not null)
             {
@@ -31,8 +31,9 @@ internal sealed class FramePresenter(IFrameSource source, FrameDisplay display, 
         if (due is null)
             return;
 
-        var byteCount = display.Show(due);
-        statistics.RecordShownFrame(clock.Position - due.Timestamp, byteCount);
+        var displayed = display.Show(due);
+        TimeSpan? delay = HasShownFrame ? position - due.Timestamp + displayed.WriteDuration : null;
+        statistics.RecordShownFrame(displayed.ByteCount, delay);
 
         HasShownFrame = true;
         ShownUntil = due.Timestamp + display.FrameDuration;

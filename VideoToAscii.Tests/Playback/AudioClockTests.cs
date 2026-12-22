@@ -73,7 +73,19 @@ public sealed class AudioClockTests
         Advance(TimeSpan.FromSeconds(1), isAudible: true);
 
         Assert.InRange((duringStall - beforeStall).TotalMilliseconds, 0, 51);
-        Assert.InRange((_clock.Position - Start - _output.Played).TotalMilliseconds, -5, 5);
+        Assert.InRange((_clock.Position - Start - _output.Played).TotalMilliseconds, -1, 1);
+    }
+
+    [Fact]
+    public void Is_exact_again_right_after_a_stall()
+    {
+        _clock.Resume();
+        Advance(TimeSpan.FromSeconds(1), isAudible: true);
+        Advance(TimeSpan.FromSeconds(1), isAudible: false);
+
+        Advance(TimeSpan.FromMilliseconds(100), isAudible: true);
+
+        Assert.InRange((_clock.Position - Start - _output.Played).TotalMilliseconds, -1, 1);
     }
 
     [Fact]

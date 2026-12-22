@@ -14,6 +14,7 @@ internal sealed class PlaybackService(
     FrameRendererCatalog renderers,
     AudioStreamSelector audioStreams,
     IAudioOutputFactory audioOutputs,
+    IPlayerInput input,
     ITerminal terminal,
     IFrameTimer timer,
     TimeProvider time) : IPlaybackService
@@ -26,6 +27,9 @@ internal sealed class PlaybackService(
             throw new VideoToAsciiException("Playback needs a terminal. Use --output to write to a file instead.");
 
         var media = await repository.GetInfoAsync(options.FilePath, cancellationToken);
+        if (options.Start >= media.Duration)
+            throw new VideoToAsciiException($"The start position is after the end of the video ({media.Duration:hh\\:mm\\:ss}).");
+
         var report = await Task.Factory.StartNew(
             () => Play(media, options, cancellationToken), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
@@ -37,13 +41,20 @@ internal sealed class PlaybackService(
     {
         var statistics = new PlaybackStatistics();
         var statisticsLine = options.ShowStatistics ? new StatisticsLine(terminal, time, statistics) : null;
-        var sound = CreateSound(media, options);
+        var volume = new VolumeControl(options.Volume);
+        var sound = CreateSound(media, options, volume);
         IPlaybackClockFactory clocks = sound is null ? new SystemClockFactory(time) : sound;
+        TimeSpan? loopTo = options.Loop ? options.Start : null;
+
+        input.StartListening();
 
         using (terminal.EnterFullScreen())
-        using (var video = new VideoTrack(frameSources, terminal, time, CreateVideoSettings(media, options), statistics, TimeSpan.Zero))
-        using (var clock = clocks.CreateAt(TimeSpan.Zero))
-            new PlaybackSession(video, clock, timer, statisticsLine).Run(cancellationToken);
+        using (var video = new VideoTrack(frameSources, terminal, time, CreateVideoSettings(media, options), statistics, options.Start))
+        using (var playhead = new Playhead(clocks, options.Start))
+        {
+            var controls = new PlayerControls(input, playhead, volume, media.Duration);
+            new PlaybackSession(video, playhead, controls, timer, statisticsLine, loopTo).Run(cancellationToken);
+        }
 
         return new PlaybackReport(
             statistics.ShownFrames,
@@ -54,9 +65,9 @@ internal sealed class PlaybackService(
             DescribeMissingSound(options, sound));
     }
 
-    private AudioClockFactory? CreateSound(MediaInfo media, PlaybackOptions options) =>
+    private AudioClockFactory? CreateSound(MediaInfo media, PlaybackOptions options, VolumeControl volume) =>
         options.WithAudio && audioStreams.Select(media.AudioStreams) is { } stream
-            ? new AudioClockFactory(repository, audioOutputs, time, new VolumeControl(options.Volume), media, stream)
+            ? new AudioClockFactory(repository, audioOutputs, time, volume, media, stream)
             : null;
 
     private VideoSettings CreateVideoSettings(MediaInfo media, PlaybackOptions options) => new(

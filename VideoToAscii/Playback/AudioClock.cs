@@ -49,30 +49,30 @@ internal sealed class AudioClock(IMediaStream samples, IAudioOutput output, Time
 
     private TimeSpan FollowSound()
     {
-        var played = output.Played;
-        if (played <= TimeSpan.Zero)
-            return _position;
+        var audible = _start + output.Played;
+        var estimate = _updatedAt is { } updatedAt
+            ? Estimate(audible, time.GetElapsedTime(updatedAt))
+            : PickUpSound(audible);
 
-        var audible = _start + played;
-        var estimated = _updatedAt is { } updatedAt ? Estimate(audible, time.GetElapsedTime(updatedAt)) : audible;
-
-        _updatedAt = time.GetTimestamp();
-        _position = estimated > _position ? estimated : _position;
+        _updatedAt = estimate is null ? null : time.GetTimestamp();
+        _position = estimate ?? _position;
         return _position;
     }
 
-    private TimeSpan Estimate(TimeSpan audible, TimeSpan elapsed)
+    private TimeSpan? PickUpSound(TimeSpan audible) => audible > _position ? audible : null;
+
+    private TimeSpan? Estimate(TimeSpan audible, TimeSpan elapsed)
     {
         var predicted = _position + elapsed;
         var deviation = audible - predicted;
 
-        if (deviation > LargestDeviation)
-            return audible;
+        var isStandingStill = deviation < -LargestDeviation;
+        if (isStandingStill)
+            return null;
 
-        if (deviation < -LargestDeviation)
-            return audible + LargestDeviation;
-
-        return predicted + (deviation * (elapsed / (elapsed + SmoothingTime)));
+        return deviation > LargestDeviation
+            ? audible
+            : predicted + (deviation * (elapsed / (elapsed + SmoothingTime)));
     }
 
     private SystemClock CreateClockAfterSound()

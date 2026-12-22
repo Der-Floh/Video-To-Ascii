@@ -37,12 +37,12 @@ public sealed class FramePresenterTests
         _frames.Add(TimeSpan.FromMilliseconds(100));
 
         _time.Advance(TimeSpan.FromMilliseconds(99));
-        _presenter.ShowDueFrame(_clock);
+        _presenter.ShowDueFrame(_clock.Position);
         Assert.Equal(0, _terminal.WriteCount);
         Assert.Equal(TimeSpan.FromMilliseconds(100), _presenter.NextFrameAt);
 
         _time.Advance(TimeSpan.FromMilliseconds(1));
-        _presenter.ShowDueFrame(_clock);
+        _presenter.ShowDueFrame(_clock.Position);
         Assert.Equal(1, _terminal.WriteCount);
         Assert.Equal(TimeSpan.FromMilliseconds(200), _presenter.ShownUntil);
     }
@@ -54,7 +54,7 @@ public sealed class FramePresenterTests
             _frames.Add(TimeSpan.FromMilliseconds(milliseconds));
 
         _time.Advance(TimeSpan.FromMilliseconds(250));
-        _presenter.ShowDueFrame(_clock);
+        _presenter.ShowDueFrame(_clock.Position);
 
         Assert.Equal(1, _terminal.WriteCount);
         Assert.Equal(2, _statistics.DroppedFrames);
@@ -74,13 +74,30 @@ public sealed class FramePresenterTests
             if (next > _clock.Position)
                 _time.Advance(next - _clock.Position);
 
-            _presenter.ShowDueFrame(_clock);
+            _presenter.ShowDueFrame(_clock.Position);
         }
 
         Assert.Equal(50, _statistics.ShownFrames + _statistics.DroppedFrames);
 
         var lastFrameDue = 49 * FrameDuration;
         Assert.InRange(_clock.Position, lastFrameDue, lastFrameDue + (2 * _terminal.WriteDuration));
+    }
+
+    [Fact]
+    public void Measures_how_late_frames_appear_except_for_the_first()
+    {
+        _terminal.WriteDuration = TimeSpan.FromMilliseconds(3);
+        foreach (var milliseconds in new[] { 0, 100, 200 })
+            _frames.Add(TimeSpan.FromMilliseconds(milliseconds));
+
+        foreach (var milliseconds in new[] { 60, 45, 105 })
+        {
+            _time.Advance(TimeSpan.FromMilliseconds(milliseconds));
+            _presenter.ShowDueFrame(_clock.Position);
+        }
+
+        Assert.Equal(3, _statistics.ShownFrames);
+        Assert.InRange(_statistics.LongestDelay.TotalMilliseconds, 3, 20);
     }
 
     private sealed class QueuedFrames : IFrameSource

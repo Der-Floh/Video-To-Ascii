@@ -8,6 +8,17 @@ namespace VideoToAscii.Cli;
 
 internal sealed class VideoToAsciiCommand
 {
+    private const string Description = """
+        Plays videos in the terminal, using colored characters as pixels
+
+        Keys during playback:
+          Space         Pause or continue
+          Left, Right   Go back or forward 5 seconds
+          Up, Down      Change the volume
+          M             Mute or unmute
+          Q, Esc        Quit
+        """;
+
     private const string DefaultStrategy = "filled-ascii";
     private const string AutomaticAcceleration = "auto";
     private const string NoAcceleration = "none";
@@ -38,6 +49,18 @@ internal sealed class VideoToAsciiCommand
     private readonly Option<bool> _withAudio = new("--with-audio", "-a", "--audio")
     {
         Description = "Play audio track",
+    };
+
+    private readonly Option<TimeSpan> _start = new("--start")
+    {
+        Description = "Start position, for example 90 or 1:30",
+        HelpName = "time",
+        CustomParser = OptionParsing.ParseTime,
+    };
+
+    private readonly Option<bool> _loop = new("--loop")
+    {
+        Description = "Repeat until stopped",
     };
 
     private readonly Option<double?> _framesPerSecond = new("--fps")
@@ -91,13 +114,15 @@ internal sealed class VideoToAsciiCommand
         _output.AcceptLegalFilePathsOnly();
         _hardwareAcceleration.AcceptOnlyFromAmong(StringComparer.OrdinalIgnoreCase, AutomaticAcceleration, NoAcceleration);
 
-        _root = new RootCommand("Plays videos in the terminal, using colored characters as pixels")
+        _root = new RootCommand(Description)
         {
             _file,
             _strategy,
             _output,
             _withAudio,
             _volume,
+            _start,
+            _loop,
             _framesPerSecond,
             _size,
             _buffer,
@@ -154,6 +179,8 @@ internal sealed class VideoToAsciiCommand
         Buffer = TimeSpan.FromSeconds(arguments.GetValue(_buffer)),
         UseHardwareDecoding = !NoAcceleration.Equals(arguments.GetValue(_hardwareAcceleration), StringComparison.OrdinalIgnoreCase),
         Volume = arguments.GetValue(_volume),
+        Start = arguments.GetValue(_start),
+        Loop = arguments.GetValue(_loop),
         ShowStatistics = arguments.GetValue(_statistics),
     };
 

@@ -38,6 +38,8 @@ internal sealed class VideoTrack : IDisposable
 
     public bool IsReady => _frames.HasEnded || _frames.Count == _frames.Capacity;
 
+    public bool HasShownPosition => _presenter.HasShownFrame || _frames.HasEnded;
+
     public TimeSpan? NextFrameAt => _presenter.NextFrameAt;
 
     public bool HasStalledAt(TimeSpan position)
@@ -49,7 +51,7 @@ internal sealed class VideoTrack : IDisposable
     public bool HasFinishedAt(TimeSpan position) =>
         _frames.HasEnded && NextFrameAt is null && position >= _presenter.ShownUntil;
 
-    public void ShowDueFrame(IPlaybackClock clock) => _presenter.ShowDueFrame(clock);
+    public void ShowDueFrame(TimeSpan position) => _presenter.ShowDueFrame(position);
 
     public void FollowTerminalSize(TimeSpan position)
     {

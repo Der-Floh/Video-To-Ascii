@@ -14,14 +14,17 @@ internal sealed class FrameDisplay(
 
     public TimeSpan FrameDuration => frameDuration;
 
-    public int Show(AsciiFrame frame)
+    public DisplayedFrame Show(AsciiFrame frame)
     {
         var output = _encoder.EncodeChanges(frame, _tolerance.Value);
 
         var startedAt = time.GetTimestamp();
         terminal.Write(output);
-        _tolerance.Record(time.GetElapsedTime(startedAt));
+        var writeDuration = time.GetElapsedTime(startedAt);
 
-        return output.Length;
+        _tolerance.Record(writeDuration);
+        return new DisplayedFrame(output.Length, writeDuration);
     }
 }
+
+internal readonly record struct DisplayedFrame(int ByteCount, TimeSpan WriteDuration);

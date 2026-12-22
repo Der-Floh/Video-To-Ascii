@@ -10,5 +10,7 @@ internal sealed record PlaybackOptions
     public TimeSpan Buffer { get; init; } = TimeSpan.FromSeconds(1);
     public bool UseHardwareDecoding { get; init; } = true;
     public int Volume { get; init; } = 100;
+    public TimeSpan Start { get; init; }
+    public bool Loop { get; init; }
     public bool ShowStatistics { get; init; }
 }

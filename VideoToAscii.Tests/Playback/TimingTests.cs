@@ -77,5 +77,18 @@ public sealed class TimingTests
         Assert.Equal(23.976, FrameRate.FromFramesPerSecond(23.976).FramesPerSecond);
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(99, 0)]
+    [InlineData(100, 100)]
+    [InlineData(250, 200)]
+    [InlineData(2300, 2300)]
+    public void A_position_belongs_to_the_frame_that_started_last(int milliseconds, int expectedMilliseconds)
+    {
+        var start = new FrameRate(10, 1).StartOfFrameAt(TimeSpan.FromMilliseconds(milliseconds));
+
+        Assert.Equal(expectedMilliseconds, start.TotalMilliseconds);
+    }
+
     private void Advance(double seconds) => _time.Advance(TimeSpan.FromSeconds(seconds));
 }
