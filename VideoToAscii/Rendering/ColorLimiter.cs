@@ -14,22 +14,18 @@ internal sealed class ColorLimiter(int maximumColors, CellColors usedColors)
     private readonly int _colorsPerCell = BitOperations.PopCount((uint)usedColors);
     private readonly ColorHistogram _histogram = new();
     private readonly ColorPalette _palette = new();
-    private Cell[] _previousCells = [];
+    private Cell[]? _previousCells;
 
     public void Limit(AsciiFrame frame)
     {
-        var hasNewPalette = AdaptPaletteTo(frame);
+        if (AdaptPaletteTo(frame))
+            _previousCells = null;
+
         var cells = frame.Cells;
-
-        if (hasNewPalette || _previousCells.Length != cells.Length)
-            _previousCells = [];
-
         for (var index = 0; index < cells.Length; index++)
-            cells[index] = Limit(cells[index], _previousCells is [] ? null : _previousCells[index]);
+            cells[index] = Limit(cells[index], _previousCells?[index]);
 
-        if (_previousCells is [])
-            _previousCells = new Cell[cells.Length];
-
+        _previousCells ??= new Cell[cells.Length];
         cells.CopyTo(_previousCells, 0);
         frame.Palette = _palette.ColorsByGreen;
     }
