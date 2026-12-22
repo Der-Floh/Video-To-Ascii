@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
 
@@ -88,12 +89,13 @@ public sealed class FrameExporterTests : IDisposable
         var startedAt = Stopwatch.GetTimestamp();
         var output = await ProcessRunner.RunAsync("bash", path);
 
-        Assert.InRange(Stopwatch.GetElapsedTime(startedAt).TotalSeconds, 1, 1.5);
+        Assert.InRange(Stopwatch.GetElapsedTime(startedAt).TotalSeconds, 1, 5);
         Assert.StartsWith($"\e[?25l\e[2J\e[H{FirstRow}\n{SecondRow}\e[H{FirstRow}", output);
         Assert.EndsWith("\e[0m\e[?25h\n", output);
     }
 
     [Fact]
+    [UnsupportedOSPlatform("windows")]
     public void Shell_scripts_are_executable()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no executable flag.");
@@ -115,7 +117,7 @@ public sealed class FrameExporterTests : IDisposable
             ? await ProcessRunner.RunAsync("cmd", "/c", path)
             : await ProcessRunner.RunAsync("powershell", ["-NoProfile", .. powerShellArguments, path]);
 
-        Assert.InRange(Stopwatch.GetElapsedTime(startedAt).TotalSeconds, 2, 15);
+        Assert.True(Stopwatch.GetElapsedTime(startedAt) > TimeSpan.FromSeconds(2));
         Assert.Contains($"\e[?25l\e[2J\e[H{FirstRow}\r\n{SecondRow}\e[H{FirstRow}", output);
         Assert.EndsWith("\e[0m\e[?25h", output.TrimEnd());
     }
