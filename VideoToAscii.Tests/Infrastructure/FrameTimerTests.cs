@@ -3,9 +3,11 @@ using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 using VideoToAscii.Playback;
+using VideoToAscii.Tests.Support;
 
 namespace VideoToAscii.Tests.Infrastructure;
 
+[Collection<RunsAlone>]
 public sealed class FrameTimerTests
 {
     [Fact]
