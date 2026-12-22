@@ -4,29 +4,29 @@
 [![GitHub downloads](https://img.shields.io/github/downloads/Der-Floh/Video-To-Ascii/latest/total)](https://github.com/Der-Floh/Video-To-Ascii/releases/latest)
 [![GitHub issues](https://img.shields.io/github/issues/Der-Floh/Video-To-Ascii)](https://github.com/Der-Floh/Video-To-Ascii/issues)
 
-A modern C# console application that converts videos into ASCII art with audio support.
+Plays videos as ASCII art in your terminal, with synchronized sound.
 
 ## Overview
 
-Video-To-Ascii transforms video files into ASCII art live in the console. The application provides a responsive and efficient video-to-text conversion experience with synchronized audio playback.
-Additionally exporting to different output formats like `.json`, `.ps1` or `.sh` is supported.
+Video-To-Ascii turns video files into ASCII art, live in the console. It is a single small executable for Windows and Linux that needs no .NET runtime.
+You can also export the result to formats like `.json`, `.ps1`, `.sh` or `.cast`.
 
 Thanks to [Joel Ibaceta/video-to-ascii](https://github.com/joelibaceta/video-to-ascii) for the original project.
 
 ## Features
 
-- Convert video files to real-time ASCII art in your console
-- Multiple conversion strategies for different artistic styles
-- Audio support for a complete viewing experience
-- Support for various video formats
-- Support for outputting the result to a file
+- Sound and picture stay in sync, even on a slow terminal
+- Frames are prepared ahead of time for smooth playback
+- Four rendering strategies, from plain ASCII to `half-block` with four times the detail
+- Pause, seek and change the volume with the keyboard
+- Hardware decoding where available
+- Plays every format your FFmpeg installation supports
+- Export to files that play back on their own
 
 ## Requirements
 
-- [.NET 8 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)
-- [FFmpeg](https://ffmpeg.org/) for audio support (optional)
-- Terminal/console with Unicode support
-- Sufficient console size for the desired ASCII resolution
+- [FFmpeg](https://ffmpeg.org/) (`ffmpeg` and `ffprobe`), either in your `PATH` or next to the executable
+- A terminal with 24-bit color and Unicode support, for example Windows Terminal or `cmd` on Windows 10 and later
 
 ## Installation
 
@@ -43,27 +43,26 @@ choco install videotoascii
 
 ### <img src="https://avatars.githubusercontent.com/u/16618068" height="16"> Scoop
 
-Install Scoop and add My Scoop bucket and the versions bucket:
+Install Scoop and add my Scoop bucket:
 ```bash
 scoop bucket add der_floh https://github.com/der-floh/scoop-bucket
-scoop bucket add versions
 ```
 
 Then install the tool:
-```
+```bash
 scoop install videotoascii
 ```
 
 ### <img src="https://raw.githubusercontent.com/microsoft/winget-cli/master/.github/images/WindowsPackageManager_Assets/ICO/PNG/_64.png" height="16"> WinGet
 
-Install WinGet and run a terminal with administrator privileges (required for dotnet):
+Install WinGet and run in a terminal:
 ```bash
 winget install videotoascii
 ```
 
 ### Releases
 
-Download and install the latest [Release](https://github.com/Der-Floh/Video-To-Ascii/releases/latest) or view all [Releases](https://github.com/Der-Floh/Video-To-Ascii/releases).
+Download the latest [Release](https://github.com/Der-Floh/Video-To-Ascii/releases/latest) for Windows or Linux (x64 or ARM64), unpack it and run it. FFmpeg has to be installed separately.
 
 ## Usage
 
@@ -71,34 +70,83 @@ Download and install the latest [Release](https://github.com/Der-Floh/Video-To-A
 
 ```
 Options:
-  -f, --file <path>        Path to the video file (required)
-  -s, --strategy <name>    Conversion strategy (default: filled-ascii)
-                           Available: filled-ascii, ascii-color, just-ascii
-  -a, --audio <bool>       Enable/disable audio (default: false)
-  -o, --output <path>      Output file path (default: none)
-  --help                   Display help information
+  -f, --file <path>                Input video file (required)
+  -s, --strategy <name>            Rendering strategy (default: filled-ascii)
+                                   Available: filled-ascii, ascii-color, just-ascii, half-block
+  -a, --with-audio                 Play the sound (default: off)
+  -o, --output <path>              Export to a file instead of playing
+  --volume <percent>               Volume from 0 to 100 (default: 100)
+  --start <time>                   Start position, for example 90 or 1:30
+  --loop                           Repeat until stopped
+  --fps <number>                   Limit the frame rate (default: source rate, at most 60)
+  --size <columns x rows>          Picture size, for example 120x30 (default: terminal size)
+  --buffer <seconds>               How much to prepare ahead (default: 1)
+  --hwaccel <auto|none>            Decode on the graphics card if possible (default: auto)
+  --stats                          Show A/V offset, dropped frames and buffer level
+  --help                           Display help information
 ```
 
-#### Supported Output types
-These are the current supported output file types:
-- `.txt`
-- `.json`
-- `.bat`
-- `.ps1`
-- `.sh`
+### Keys
+
+| Key | Action |
+|---|---|
+| Space | Pause or continue |
+| Left / Right | Go back or forward 5 seconds |
+| Up / Down | Change the volume |
+| M | Mute or unmute |
+| Q / Esc | Quit |
+
+### Strategies
+
+| Strategy | Look |
+|---|---|
+| `filled-ascii` | Colored blocks: `░▒▓█` |
+| `ascii-color` | Colored characters: `.*es◍` |
+| `just-ascii` | Plain characters without color: `.:!+*e$@8` |
+| `half-block` | Two pixels per character, the most detailed picture |
+
+### Export formats
+
+| Extension | Result |
+|---|---|
+| `.sh` | Bash script that plays the video |
+| `.ps1`, `.bat` | PowerShell script or batch file that plays the video |
+| `.cast` | Recording for [asciinema](https://asciinema.org/), can be embedded in web pages |
+| `.json` | List of frames, each a list of text rows |
+| `.txt` | All frames below each other |
 
 ### Examples
 
 ```bash
-# Basic playback with default settings
+# Play a video
 videotoascii -f video.mp4
 
-# Just-ascii conversion with audio
-videotoascii -f video.mp4 -s just-ascii -a
+# Play with sound and the most detailed picture
+videotoascii -f video.mp4 -a -s half-block
 
-# Output to file
-videotoascii -f video.mp4 -o output.ps1
+# Start at 1:30 and repeat until stopped
+videotoascii -f video.mp4 --start 1:30 --loop
+
+# Export 10 frames per second at a fixed size
+videotoascii -f video.mp4 -o video.cast --fps 10 --size 120x34
 ```
+
+## Building
+
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and FFmpeg.
+
+```bash
+# Run from source
+dotnet run --project VideoToAscii -- -f video.mp4 -a
+
+# Run the tests
+dotnet test --solution VideoToAscii.slnx
+
+# Create the standalone executable
+dotnet publish VideoToAscii/VideoToAscii.csproj -c Release -r win-x64
+```
+
+Creating the executable also requires a C++ toolchain: on Windows the Visual Studio workload "Desktop development with C++", on Linux `clang`.
 
 ## Acknowledgments
 

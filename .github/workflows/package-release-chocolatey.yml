@@ -50,7 +50,7 @@ jobs:
 
       - name: Download portable ZIP from release
         run: |
-          $url = "https://github.com/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/VideoToAscii-v${{ steps.ver.outputs.ver }}.zip"
+          $url = "https://github.com/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/VideoToAscii-v${{ steps.ver.outputs.ver }}-win-x64.zip"
           Invoke-WebRequest $url -OutFile app.zip
 
       - name: Compute SHA-256
@@ -65,7 +65,7 @@ jobs:
           Get-ChildItem -Path 'Package/chocolatey' -Recurse -File | ForEach-Object {
             (Get-Content $_.FullName) `
               -replace '{{VERSION}}', '${{ steps.ver.outputs.ver }}' `
-              -replace '{{SHA256}}', '${{ steps.sha.outputs.sha }}' `
+              -replace '{{SHA256_X64}}', '${{ steps.sha.outputs.sha }}' `
               -replace '{{RELEASENOTES}}', '${{ steps.notes.outputs.releasenotes }}' `
             | Set-Content $_.FullName
           }

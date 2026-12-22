@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            runtime: win-x64
+          - os: windows-latest
+            runtime: win-arm64
+          - os: ubuntu-22.04
+            runtime: linux-x64
+          - os: ubuntu-22.04-arm
+            runtime: linux-arm64
+    runs-on: ${{ matrix.os }}
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      PACKAGE: VideoToAscii-${{ github.ref_name }}-${{ matrix.runtime }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Publish
+        run: >
+          dotnet publish VideoToAscii/VideoToAscii.csproj
+          -c Release
+          -r ${{ matrix.runtime }}
+          -p:Version="${GITHUB_REF_NAME#v}"
+          -o publish
+
+      - name: Package for Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path publish/VideoToAscii.exe, LICENSE.txt -DestinationPath "$Env:PACKAGE.zip"
+
+      - name: Package for Linux
+        if: runner.os == 'Linux'
+        run: |
+          mkdir package
+          cp publish/VideoToAscii package/videotoascii
+          cp LICENSE.txt package/
+          tar -czf "$PACKAGE.tar.gz" -C package .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.runtime }}
+          path: VideoToAscii-v*
+          if-no-files-found: error
+
+  draft-release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" VideoToAscii-*
+          --repo "$GITHUB_REPOSITORY"
+          --title "$GITHUB_REF_NAME"
+          --generate-notes
+          --draft

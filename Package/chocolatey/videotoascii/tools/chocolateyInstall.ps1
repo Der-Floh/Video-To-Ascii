@@ -10,15 +10,15 @@ $packageName = $env:ChocolateyPackageName
 $version     = $env:ChocolateyPackageVersion
 $toolsDir    = Split-Path -Parent $MyInvocation.MyCommand.Definition
 
-$url = "https://github.com/Der-Floh/Video-To-Ascii/releases/download/v$version/VideoToAscii-v$version.zip"
-$checksum     = '{{SHA256}}'
+$url64      = "https://github.com/Der-Floh/Video-To-Ascii/releases/download/v$version/VideoToAscii-v$version-win-x64.zip"
+$checksum64 = '{{SHA256_X64}}'
 
 $packageArgs = @{
-    packageName   = $packageName
-    unzipLocation = $toolsDir
-    url           = $url
-    checksum      = $checksum
-    checksumType  = 'sha256'
+    packageName    = $packageName
+    unzipLocation  = $toolsDir
+    url64bit       = $url64
+    checksum64     = $checksum64
+    checksumType64 = 'sha256'
 }
 
 Install-ChocolateyZipPackage @packageArgs
