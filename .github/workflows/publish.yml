@@ -1,0 +1,89 @@
+name: Publish Release
+
+on:
+  release:
+    types: [published]
+
+concurrency:
+  group: winget-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  PACKAGE_NAME: videotoascii
+
+jobs:
+  windows:
+    uses: Der-Floh/Der-Floh/.github/workflows/app-publish.yml@v1
+    with:
+      project-path: VideoToAscii/VideoToAscii.csproj
+      publish-profile: release
+      dotnet-version: 11.0.x
+      author: Der_Floh
+      package-name: videotoascii
+      splash-image: VideoToAscii/Resources/icon-x256.png
+      runtimes: '["win-x64", "win-arm64"]'
+      shortcuts: None
+      plain-portable: true
+    secrets:
+      WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}
+
+  linux:
+    name: Release ${{ matrix.runtime }}
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      matrix:
+        include:
+          - runtime: linux-x64
+            os: ubuntu-22.04
+          - runtime: linux-arm64
+            os: ubuntu-22.04-arm
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Resolve version
+        id: version
+        uses: Der-Floh/Der-Floh/.github/actions/resolve-version@v1
+        with:
+          tag: ${{ github.event.release.tag_name }}
+          allow-prerelease: "false"
+
+      - name: Setup .NET
+        uses: Der-Floh/Der-Floh/.github/actions/setup-dotnet@v1
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Publish
+        id: publish
+        uses: Der-Floh/Der-Floh/.github/actions/dotnet-publish@v1
+        with:
+          project-path: VideoToAscii/VideoToAscii.csproj
+          runtime: ${{ matrix.runtime }}
+          version: ${{ steps.version.outputs.value }}
+          publish-profile: release
+
+      - name: Name the program like its command
+        env:
+          PUBLISH_DIR: ${{ steps.publish.outputs.dir }}
+        run: mv "$PUBLISH_DIR/VideoToAscii" "$PUBLISH_DIR/$PACKAGE_NAME"
+
+      - name: Tar
+        uses: Der-Floh/Der-Floh/.github/actions/tar@v1
+        with:
+          path: ${{ steps.publish.outputs.dir }}
+          archive: artifacts/${{ env.PACKAGE_NAME }}-${{ matrix.runtime }}.tar.gz
+          folder-name: ${{ env.PACKAGE_NAME }}
+
+      - name: Upload to release
+        uses: Der-Floh/Der-Floh/.github/actions/github-release-upload@v1
+        with:
+          files: ./artifacts/*.tar.gz
